@@ -12,10 +12,11 @@ local seed=tostring(c.get_mapgen_setting("seed"))
 local storage=c.get_mod_storage()
 local hardcore=config:get_bool("hardcore",false)
 project_world={mode=mode,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
-local origin={x=0,y=320,z=0}
+local geology=dofile(path.."/geology.lua")
+assert(loadfile(path.."/mineral_nodes.lua"))(geology)
 local rewards={"mcl_core:dirt","mcl_core:tree","mcl_core:cobble","mcl_core:dirt","mcl_core:sapling"}
 c.register_node("project_world:oneblock",{
-    description="Bloco Único",tiles={"mcl_core_stone.png"},groups={handy=1,pickaxey=1},
+    description="Bloco Único",tiles={"default_stone.png"},groups={handy=1,pickaxey=1},
     drop="",diggable=true,
     on_dig=function(pos,node,digger)
         if not digger or not digger:is_player() or c.is_protected(pos,digger:get_player_name()) then return end
@@ -42,11 +43,11 @@ local function id(name)
 end
 local function generate(vm,data,data2,emin,emax,area,lo,hi)
     local changed=false
-    local function set(x,y,z,name)
+    local function set(x,y,z,name,param2)
         if x>=lo.x and x<=hi.x and y>=lo.y and y<=hi.y and z>=lo.z and z<=hi.z then
             local i=area:index(x,y,z)
             data[i]=id(name)
-            if data2 then data2[i]=0 end
+            if data2 then data2[i]=param2 or 0 end
             changed=true
         end
     end
@@ -61,7 +62,16 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
                 local bottom,top=G.column(a,x,z)
                 if bottom then
                     for y=math.max(lo.y,bottom),math.min(hi.y,top) do
-                        set(x,y,z,y==top and mat[1] or (y>=top-3 and mat[2] or mat[3]))
+                        local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
+                        local profile
+                        if y<top-3 and material=="mcl_core:stone" then
+                            profile=geology.vein(seed,a,x,y,z)
+                        end
+                        if profile then
+                            set(x,y,z,"project_world:mineral_rock",profile)
+                        else
+                            set(x,y,z,material)
+                        end
                     end
                 end
             end

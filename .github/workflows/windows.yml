@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y lua5.1
       - run: lua5.1 tests/world_geometry.lua
+      - run: lua5.1 tests/world_geology.lua
+      - run: find game client -name '*.lua' -exec luac5.1 -p {} \;
       - run: python3 -m py_compile scripts/patch-client.py
   engine:
     needs: geometry
