@@ -203,7 +203,7 @@ c.register_abm({label="Esteiras industriais",nodenames={belt},interval=1,chance=
             end)
         end
         if inv:is_empty("cargo") and api.owned(rear,who) and name(rear)~=belt then
-            local src,lists=api.solid_source(rear)
+            local src,lists=api.solid_source(rear,pos)
             if src then move(src,lists,inv,function() return inv,"cargo" end) end
         end
     end,

@@ -22,6 +22,7 @@ jobs:
       - run: lua5.1 tests/world_processing.lua
       - run: lua5.1 tests/world_metallurgy.lua
       - run: lua5.1 tests/world_logistics.lua
+      - run: lua5.1 tests/world_mining.lua
       - run: find game client -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
       - run: python3 -m py_compile scripts/patch-client.py
   engine:

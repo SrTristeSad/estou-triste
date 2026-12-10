@@ -54,3 +54,4 @@ c.register_craft({
     recipe={{"mcl_core:cobble","mcl_core:cobble"},{"mcl_core:stick","mcl_core:stick"}}
 })
 project_world.geology=G
+project_world.make_mineral_sample=sample
