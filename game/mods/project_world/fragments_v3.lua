@@ -9,7 +9,7 @@ local function hash(s)
     return h
 end
 local function key(seed,a,x,z) return seed..":"..a.x..":"..a.z..":"..x..":"..z end
-local H,caves,biomes=...
+local H,caves,biomes,forest=...
 function F.prepare(G,a,seed)
     a.terrain_v3=true
     H.prepare(G,a,seed)
@@ -50,7 +50,9 @@ local function starter(set,a)
     end
     set(-2,318,6,C.."stone")
     set(-2,319,6,"air")
-    for _,p in ipairs({{-9,-6},{8,-7},{0,-10}}) do if not caves or not caves.near_entrance(a,p[1],p[2]) then tree(set,p[1],320,p[2],5) end end
+    if not forest then
+        for _,p in ipairs({{-9,-6},{8,-7},{0,-10}}) do if not caves or not caves.near_entrance(a,p[1],p[2]) then tree(set,p[1],320,p[2],5) end end
+    end
     for _,p in ipairs({{-5,-3},{6,-3},{-3,-8},{4,-8},{10,0},{-11,1}}) do set(p[1],321,p[2],"mcl_flowers:tallgrass") end
 end
 local function house(set,x,y,z,ruin,variant)
@@ -74,6 +76,7 @@ function F.decorate(seed,G,a,set,mode)
     if a.region~="habitavel" then return end
     if a.starter then
         starter(set,a)
+        if forest then forest.decorate(seed,G,a,H,caves,biomes,set) end
         if mode~="biotec" then
             set(8,321,1,"project_world:animal_marker_1")
             set(-8,321,1,"project_world:animal_marker_3")
@@ -90,6 +93,8 @@ function F.decorate(seed,G,a,set,mode)
             set(a.x+4,a.y+1,a.z-3,"project_world:resident_marker")
         end
     end
+    if forest then forest.decorate(seed,G,a,H,caves,biomes,set)
+    else
     local spacing=biomes and biomes.spacing(a) or 9
     for dx=-a.radius+5,a.radius-5,spacing do for dz=-a.radius+5,a.radius-5,spacing do
         local h=hash(key(seed,a,dx,dz)); local x,z=a.x+dx+h%3,a.z+dz+math.floor(h/3)%3
@@ -105,6 +110,7 @@ function F.decorate(seed,G,a,set,mode)
             end
         end
     end end
+    end
     if mode~="biotec" then
         for i,p in ipairs({{-5,3},{-7,-3},{5,7}}) do
             local x,z=a.x+p[1],a.z+p[2]
