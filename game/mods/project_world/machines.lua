@@ -14,6 +14,9 @@ local tiers={
     {name="casting_machine",label="Fundição",kind="cast",seconds=4,color="#78816a"},
 }
 local solid={}
+local machine_defs={}
+local capacity=324
+local function key(direction,metal) return "liquid_"..direction.."_"..metal end
 c.register_craftitem(ingots.nickel,{description="Lingote de níquel",inventory_image=images.nickel})
 for _,metal in ipairs(metals) do
     local grain=prefix..metal.."_grain"
@@ -101,6 +104,7 @@ local function plan(meta,tier,drain)
     local fuel=slot("fuel",1)
     local vessel=slot("vessel",1)
     local kind=tier.kind
+    local network=meta:get_int("pipe_mode")==1
     if drain then
         if kind~="cast" then return nil,"Operação inválida." end
         if vessel:get_name()~=prefix.."crucible" then return nil,"Insira um cadinho vazio." end
@@ -115,7 +119,14 @@ local function plan(meta,tier,drain)
         end
         return nil,"Não há metal líquido residual."
     end
-    if accept(tier,"input",input)==0 then return nil,"Insira o material correto." end
+    local pipe_metal,pipe_amount
+    if kind=="cast" and network then
+        for _,k in ipairs(metals) do
+            local n=meta:get_int(key("in",k))
+            if n>0 then pipe_metal=k; pipe_amount=math.min(n,M.vessel_capacity); break end
+        end
+        if not pipe_metal then return nil,"Aguardando metal líquido pela tubulação." end
+    elseif accept(tier,"input",input)==0 then return nil,"Insira o material correto." end
     if kind~="cast" and not fuel_ok(fuel) then return nil,"Insira carvão mineral ou vegetal." end
     local used=1
     if kind=="crush" then
@@ -133,20 +144,32 @@ local function plan(meta,tier,drain)
         for _,k in ipairs(G.metals) do total=total+result.residue[k] end
         if total>0 and not output("residue",1,make_residue(result.residue)) then return nil,"Retire o rejeito anterior." end
     elseif kind=="melt" then
-        if vessel:get_name()~=prefix.."crucible" then return nil,"Insira um cadinho refratário vazio." end
         local def=solid[input:get_name()]
         local result=assert(M.melt(def.metal,input:get_count(),def.unit))
-        if not output("output",1,make_liquid(result.metal,result.amount)) then return nil,"Retire o cadinho de metal líquido." end
+        if network then
+            local k=key("out",result.metal)
+            local n=meta:get_int(k)+result.amount
+            if n>capacity then return nil,"Reservatório do forno cheio." end
+            buffers[k]=n
+        else
+            if vessel:get_name()~=prefix.."crucible" then return nil,"Insira um cadinho refratário vazio." end
+            if not output("output",1,make_liquid(result.metal,result.amount)) then return nil,"Retire o cadinho de metal líquido." end
+            vessel:take_item(1)
+        end
         used=result.used
-        vessel:take_item(1)
     elseif kind=="cast" then
-        local metal,amount=read_liquid(input)
+        local metal,amount=pipe_metal,pipe_amount
+        if not metal then metal,amount=read_liquid(input) end
         local result=M.cast(metal,amount,meta:get_int("buffer_"..metal))
         if not result then return nil,"Reserva líquida inválida." end
         local i
         for j,k in ipairs(metals) do if k==metal then i=j; break end end
         if result.ingots>0 and not output("output",i,ItemStack(ingots[metal].." "..result.ingots)) then return nil,"Retire os lingotes acumulados." end
-        if not output("returned",1,ItemStack(prefix.."crucible")) then return nil,"Retire os cadinhos vazios." end
+        if network then
+            local k=key("in",metal)
+            buffers[k]=meta:get_int(k)-amount
+            used=0
+        elseif not output("returned",1,ItemStack(prefix.."crucible")) then return nil,"Retire os cadinhos vazios." end
         buffers[metal]=result.remaining
     end
     input:take_item(used)
@@ -156,7 +179,7 @@ end
 local function commit(meta,batch)
     local inv=meta:get_inventory()
     for _,entry in pairs(batch.changes) do inv:set_stack(entry.list,entry.i,entry.stack) end
-    for k,v in pairs(batch.buffers) do meta:set_int("buffer_"..k,v) end
+    for k,v in pairs(batch.buffers) do meta:set_int(k:sub(1,7)=="liquid_" and k or "buffer_"..k,v) end
 end
 local function formspec(tier,meta,message)
     local f={"formspec_version[4]size[11.8,10.2]",
@@ -177,6 +200,13 @@ local function formspec(tier,meta,message)
         for _,k in ipairs(metals) do values[#values+1]=G.labels[k]..": "..meta:get_int("buffer_"..k) end
         f[#f+1]="label[0.5,4.65;Reserva líquida: "..c.formspec_escape(table.concat(values," | ")).."]"
     end
+    f[#f+1]="button[7.1,0.3;4.1,0.65;auto;Automático: "..(meta:get_int("auto")==1 and "SIM" or "NÃO").."]"
+    if tier.kind=="melt" or tier.kind=="cast" then
+        f[#f+1]="button[7.1,2.15;4.1,0.65;pipe_mode;Tubulação: "..(meta:get_int("pipe_mode")==1 and "SIM" or "NÃO").."]"
+        local v={}
+        for _,k in ipairs(metals) do v[#v+1]=G.labels[k]..": "..meta:get_int(key(tier.kind=="melt" and "out" or "in",k)) end
+        f[#f+1]="label[0.5,4.15;Rede: "..c.formspec_escape(table.concat(v," | ")).."]"
+    end
     return table.concat(f)
 end
 local function status(pos,tier,message)
@@ -192,17 +222,19 @@ local function ensure(pos,tier)
 end
 for _,definition in ipairs(tiers) do
     local tier=definition
+    machine_defs[prefix..tier.name]=tier
     c.register_node(prefix..tier.name,{
         description=tier.label,
         tiles={"default_stone.png^[colorize:"..tier.color..":105","default_stone.png^[colorize:#343e45:80","default_stone.png^[colorize:"..tier.color..":65"},
-        groups={pickaxey=1,building_block=1,material_stone=1},
+        groups={pickaxey=1,building_block=1,material_stone=1,project_industrial_machine=1},
         _mcl_hardness=3,_mcl_blast_resistance=6,
         on_construct=function(pos) ensure(pos,tier) end,
+        after_place_node=function(pos,player) if player and player:is_player() then c.get_meta(pos):set_string("owner",player:get_player_name()) end end,
         can_dig=function(pos,player)
             if not allowed(pos,player) or c.get_node_timer(pos):is_started() then return false end
             local meta=c.get_meta(pos)
             for list in pairs(sizes) do if not meta:get_inventory():is_empty(list) then return false end end
-            for _,k in ipairs(metals) do if meta:get_int("buffer_"..k)~=0 then return false end end
+            for _,k in ipairs(metals) do if meta:get_int("buffer_"..k)~=0 or meta:get_int(key("in",k))~=0 or meta:get_int(key("out",k))~=0 then return false end end
             return true
         end,
         allow_metadata_inventory_put=function(pos,list,i,stack,player)
@@ -219,6 +251,25 @@ for _,definition in ipairs(tiers) do
             if not allowed(pos,player) then return end
             local timer=c.get_node_timer(pos)
             if timer:is_started() then return end
+            local meta=c.get_meta(pos)
+            local owner=meta:get_string("owner")
+            local name=player:get_player_name()
+            if fields.auto or fields.pipe_mode then
+                if owner~="" and owner~=name then return end
+                if owner=="" then meta:set_string("owner",name) end
+                if fields.auto then
+                    meta:set_int("auto",1-meta:get_int("auto"))
+                elseif tier.kind=="melt" or tier.kind=="cast" then
+                    if meta:get_int("pipe_mode")==1 then
+                        for _,k in ipairs(metals) do
+                            if meta:get_int(key("in",k))>0 or meta:get_int(key("out",k))>0 then status(pos,tier,"Esvazie a rede antes de trocar de modo."); return end
+                        end
+                    end
+                    meta:set_int("pipe_mode",1-meta:get_int("pipe_mode"))
+                end
+                status(pos,tier,"Configuração atualizada.")
+                return
+            end
             if fields.drain and tier.kind=="cast" then
                 local meta=c.get_meta(pos)
                 local batch,err=plan(meta,tier,true)
@@ -242,6 +293,51 @@ for _,definition in ipairs(tiers) do
     c.register_lbm({name=prefix.."industrial_v2_"..tier.name,nodenames={prefix..tier.name},run_at_every_load=false,
         action=function(pos) c.get_node_timer(pos):stop(); ensure(pos,tier) end})
 end
+-- Public logistics interface. All transfers are synchronous and bounded.
+local api={metals=metals,capacity=capacity}
+project_world.industrial=api
+function api.machine(pos)
+    local node=c.get_node_or_nil(pos)
+    return node and machine_defs[node.name]
+end
+function api.owned(pos,owner)
+    return owner~="" and c.get_node_or_nil(pos)~=nil and c.get_meta(pos):get_string("owner")==owner and not c.is_protected(pos,owner)
+end
+function api.fluid(pos,role,metal)
+    local tier=api.machine(pos)
+    if not tier or (role=="source" and tier.kind~="melt") or (role=="sink" and tier.kind~="cast") then return nil end
+    local meta=c.get_meta(pos)
+    if meta:get_int("pipe_mode")~=1 then return nil end
+    local k=key(role=="source" and "out" or "in",metal)
+    local n=meta:get_int(k)
+    return {amount=n,capacity=capacity,set=function(amount)
+        meta:set_int(k,amount)
+        if not c.get_node_timer(pos):is_started() then status(pos,tier,"Rede conectada.") end
+    end}
+end
+function api.solid_source(pos)
+    local tier=api.machine(pos)
+    if not tier then return nil end
+    return c.get_meta(pos):get_inventory(),{"output","residue","returned"}
+end
+function api.solid_sink(pos,stack)
+    local tier=api.machine(pos)
+    if not tier then return nil end
+    for _,list in ipairs({"input","fuel","vessel"}) do
+        if accept(tier,list,stack)>0 then return c.get_meta(pos):get_inventory(),list end
+    end
+end
+c.register_abm({label="Automação industrial",nodenames={"group:project_industrial_machine"},interval=2,chance=1,
+    action=function(pos,node)
+        local meta=c.get_meta(pos)
+        if meta:get_int("auto")~=1 or not api.owned(pos,meta:get_string("owner")) then return end
+        local timer=c.get_node_timer(pos)
+        local tier=machine_defs[node.name]
+        if tier and not timer:is_started() then
+            local batch=plan(meta,tier)
+            if batch then status(pos,tier,"Processando automaticamente..."); timer:start(tier.seconds) end
+        end
+    end})
 local cobble,stick,iron="mcl_core:cobble","mcl_core:stick","mcl_core:iron_ingot"
 local function craft(name,recipe) c.register_craft({output=prefix..name,recipe=recipe}) end
 craft("crusher",{{cobble,stick,cobble},{cobble,"",cobble},{cobble,cobble,cobble}})
