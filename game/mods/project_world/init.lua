@@ -10,10 +10,11 @@ assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use sin
 local creative=config:get_bool("creative",mode=="creative")
 if mode=="creative" then mode="survival" end
 local generation=config:get("generation_version")
-local modern=generation=="2" or generation=="3"
-local natural_water=generation=="3"
+local modern=generation=="2" or generation=="3" or generation=="4"
+local natural_water=generation=="3" or generation=="4"
+local caves=generation=="4" and dofile(path.."/caves.lua") or nil
 local G=dofile(path..(modern and "/geometry.lua" or "/geometry_legacy.lua"))
-local fragments=natural_water and assert(loadfile(path.."/fragments_v3.lua"))(dofile(path.."/hydrology.lua")) or dofile(path.."/fragments.lua")
+local fragments=natural_water and assert(loadfile(path.."/fragments_v3.lua"))(dofile(path.."/hydrology.lua"),caves) or dofile(path.."/fragments.lua")
 local regional=dofile(path.."/regional.lua")
 local altitude=dofile(path.."/altitude.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
@@ -67,6 +68,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
     end
     for _,a in ipairs(G.intersections(seed,mode,lo,hi)) do
         if natural_water then fragments.prepare(G,a,seed) end
+        if caves then caves.prepare(G,a,seed) end
         local mat=materials[a.region]
         for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
             for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do
@@ -77,6 +79,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
                         local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
                         material=regional.material(seed,a,x,y,z,top,material)
                         if modern then material=fragments.material(seed,a,x,y,z,top,material) end
+                        if caves and caves.carved(a,x,y,z) then material="air" end
                         local profile
                         if y<top-3 and regional.mineral_host(a,material) then
                             profile=geology.vein(seed,a,x,y,z)

@@ -20,6 +20,7 @@ jobs:
       - run: lua5.1 tests/world_geometry.lua
       - run: lua5.1 tests/world_fragments.lua
       - run: lua5.1 tests/world_hydrology.lua
+      - run: lua5.1 tests/world_caves.lua
       - run: lua5.1 tests/world_geology.lua
       - run: lua5.1 tests/world_processing.lua
       - run: lua5.1 tests/world_metallurgy.lua

@@ -136,3 +136,7 @@ Modelo B3D e textura PNG próprios, gerados por `node scripts/generate-dragon.cj
 ## Geração v3: lagos naturais e cachoeiras
 
 Mundos novos recebem generation_version=3. Mantém v2 e anteriores para não alterar terreno de saves existentes. Relevo habitável mais variado, bacias irregulares de 1–5 blocos de profundidade, margens de terra/areia, canais em declive que atingem a borda real do fragmento. Apenas bacias recebem fontes de água; o motor preenche canais e quedas pela simulação nativa. Ilha inicial preserva os três troncos, lago de água e lago de lava ligados ao canal do gerador, com saída de água para o vazio. Não cria água no Inferno; a evaporação anterior permanece. Testes geométricos não comprovam a reação dos líquidos no cliente. O modelo de dragão anterior não foi alterado nesta revisão; precisa de revisão artística separada.
+
+## Geração V4 — cavernas naturais
+
+Mundos novos usam generation_version=4: entradas de superfície, corredores de três blocos de largura com descida em degraus e câmaras subterrâneas de contorno irregular. A geração é determinística por ilha, evita bacias e canais, preserva três blocos de base e pelo menos dois de teto fora da entrada. Ilhas grandes podem ter até três sistemas separados; a presença depende do espaço real disponível. Desativa as cavidades antigas da V3 apenas nos novos mundos V4. Mundos V1–V3 mantêm a sua versão. Não altera o módulo local project_dragons. A iluminação natural e a exploração no cliente precisam de teste gráfico.

@@ -9,7 +9,7 @@ local function hash(s)
     return h
 end
 local function key(seed,a,x,z) return seed..":"..a.x..":"..a.z..":"..x..":"..z end
-local H=...
+local H,caves=...
 function F.prepare(G,a,seed)
     a.terrain_v3=true
     H.prepare(G,a,seed)
@@ -28,7 +28,7 @@ function F.material(seed,a,x,y,z,top,material)
     if a.region~="habitavel" then return material end
     if H.at(a,x,z) then return H.material(a,x,y,z,top,material) end
     if not a.starter and y==top and material==C.."dirt_with_grass" and hash(key(seed,a,x,z))%29==0 then return C.."cobble" end
-    if y<top-5 and material==C.."stone" and not a.starter and
+    if not caves and y<top-5 and material==C.."stone" and not a.starter and
         math.abs(x-a.x)>6 and math.sin(x*0.17+y*0.15)+math.cos(z*0.19-y*0.13)>1.65 then return "air" end
     return material
 end
@@ -40,7 +40,7 @@ local function tree(set,x,y,z,h)
         end
     end end end
 end
-local function starter(set)
+local function starter(set,a)
     -- The basins are natural terrain; only the connecting generator is built.
     for x=-3,3 do
         for z=5,7 do
@@ -50,7 +50,7 @@ local function starter(set)
     end
     set(-2,318,6,C.."stone")
     set(-2,319,6,"air")
-    for _,p in ipairs({{-9,-6},{8,-7},{0,-10}}) do tree(set,p[1],320,p[2],5) end
+    for _,p in ipairs({{-9,-6},{8,-7},{0,-10}}) do if not caves or not caves.near_entrance(a,p[1],p[2]) then tree(set,p[1],320,p[2],5) end end
     for _,p in ipairs({{-5,-3},{6,-3},{-3,-8},{4,-8},{10,0},{-11,1}}) do set(p[1],321,p[2],"mcl_flowers:tallgrass") end
 end
 local function house(set,x,y,z,ruin,variant)
@@ -73,7 +73,7 @@ end
 function F.decorate(seed,G,a,set,mode)
     if a.region~="habitavel" then return end
     if a.starter then
-        starter(set)
+        starter(set,a)
         if mode~="biotec" then
             set(8,321,1,"project_world:animal_marker_1")
             set(-8,321,1,"project_world:animal_marker_3")
@@ -93,7 +93,7 @@ function F.decorate(seed,G,a,set,mode)
     for dx=-a.radius+5,a.radius-5,9 do for dz=-a.radius+5,a.radius-5,9 do
         local h=hash(key(seed,a,dx,dz)); local x,z=a.x+dx+h%3,a.z+dz+math.floor(h/3)%3
         local rx,rz=x-a.x,z-a.z
-        if rx*rx+rz*rz<=(a.radius*0.69)^2 and not pond_rim(a,x,z) and
+        if rx*rx+rz*rz<=(a.radius*0.69)^2 and not pond_rim(a,x,z) and (not caves or not caves.near_entrance(a,x,z)) and
            not (a.settlement and math.abs(rx)<=23 and math.abs(rz)<=21) then
             local bottom,top=G.column(a,x,z)
             bottom,top=F.column(G,a,x,z,bottom,top)
@@ -106,7 +106,7 @@ function F.decorate(seed,G,a,set,mode)
     if mode~="biotec" then
         for i,p in ipairs({{-5,3},{-7,-3},{5,7}}) do
             local x,z=a.x+p[1],a.z+p[2]
-            if not pond_rim(a,x,z) and not (a.settlement and math.abs(p[2])<=3) then
+            if not pond_rim(a,x,z) and (not caves or not caves.near_entrance(a,x,z)) and not (a.settlement and math.abs(p[2])<=3) then
                 local bottom,top=G.column(a,x,z)
                 bottom,top=F.column(G,a,x,z,bottom,top)
                 if top then set(x,top+1,z,"project_world:animal_marker_"..i) end
