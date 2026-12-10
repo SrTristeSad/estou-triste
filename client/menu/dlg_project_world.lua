@@ -8,8 +8,8 @@ local modes={
 }
 local function form(d)
     local esc=core.formspec_escape
-    local f={"formspec_version[6]size[13.8,10.1,true]bgcolor[#101820;true]",
-        "box[0.2,0.2;13.4,9.7;#18232EF5]",
+    local f={"formspec_version[6]size[13.8,10.8,true]bgcolor[#101820;true]",
+        "box[0.2,0.2;13.4,10.4;#18232EF5]",
         "style_type[label;textcolor=#F3F4F6]",
         "style_type[button;bgcolor=#2C3946;textcolor=#FFFFFF;border=false]",
         "label[0.65,0.52;CRIAR NOVO MUNDO]",
@@ -19,9 +19,15 @@ local function form(d)
     for i,m in ipairs(modes) do
         local y=2.72+(i-1)*0.87
         local button="pick_"..i
-        f[#f+1]="style["..button..";bgcolor="..(d.mode==i and "#A76D17" or "#2C3946")..";font=bold]"
-        f[#f+1]="button[0.65,"..y..";3.8,0.75;"..button..";"..esc(m.title).."]"
-        f[#f+1]="label[4.75,"..(y+0.36)..";"..esc(m.desc).."]"
+        local selected=d.mode==i
+        if selected then
+            f[#f+1]="box[0.55,"..(y-0.06)..";12.7,0.84;#A76D17]"
+            f[#f+1]="box[0.62,"..y..";12.56,0.72;#39402F]"
+        end
+        f[#f+1]="style["..button..";bgcolor="..(selected and "#A76D17" or "#2C3946")..";font=bold]"
+        local title=(selected and "[X] " or "[ ] ")..m.title
+        f[#f+1]="button[0.75,"..y..";4.2,0.72;"..button..";"..esc(title).."]"
+        f[#f+1]="label[5.2,"..(y+0.36)..";"..esc(m.desc).."]"
     end
     f[#f+1]="box[0.65,7.1;12.5,0.035;#435364]"
     f[#f+1]="checkbox[0.65,7.48;hardcore;Hardcore - morte permanente;"..tostring(d.hardcore).."]"
@@ -29,9 +35,11 @@ local function form(d)
     if d.advanced then
         f[#f+1]="field[0.65,8.35;12.5,0.67;seed;Semente (vazio = aleatória);"..esc(d.seed).."]field_close_on_enter[seed;false]"
     end
-    if d.error then f[#f+1]="label[0.65,8.98;"..esc(d.error).."]" end
-    f[#f+1]="button[0.65,9.23;5.0,0.58;cancel;Voltar]"
-    f[#f+1]="style[create;bgcolor=#A76D17;font=bold]button[8.15,9.23;5.0,0.58;create;Criar mundo]"
+    f[#f+1]="box[0.65,8.93;12.5,0.63;#39402F]"
+    f[#f+1]="label[0.9,9.25;"..esc("Modo selecionado: "..modes[d.mode].title..(d.hardcore and " | Hardcore ativado" or " | Hardcore desativado")).."]"
+    if d.error then f[#f+1]="label[0.65,9.74;"..esc(d.error).."]" end
+    f[#f+1]="button[0.65,10.02;4.0,0.65;cancel;Voltar]"
+    f[#f+1]="style[create;bgcolor=#A76D17;font=bold]button[6.15,10.02;7.0,0.65;create;"..esc("Criar: "..modes[d.mode].title).."]"
     return table.concat(f)
 end
 local function buttons(this,fields)
