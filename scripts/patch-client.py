@@ -42,6 +42,18 @@ def menu(runtime):
     extra = 'dofile(menupath .. DIR_DELIM .. "dlg_project_world.lua")'
     if extra not in text:
         write(path, replace_once(text, anchor, anchor + "\n" + extra))
+    # Upgrade existing installations as well as freshly patched runtimes.
+    text = path.read_text(encoding="utf-8")
+    old_tab = "tv_main:add(tabs.local_game)"
+    new_tab = 'tv_main:add(dofile(menupath .. DIR_DELIM .. "tab_project_worlds.lua"))'
+    if new_tab not in text:
+        text = replace_once(text, old_tab, new_tab)
+    old_guard = 'self.hidden or self.current_tab ~= "project_home"'
+    new_guard = 'self.hidden or (self.current_tab ~= "project_home" and self.current_tab ~= "local")'
+    if new_guard not in text:
+        text = replace_once(text, old_guard, new_guard)
+    write(path, text)
+    shutil.copy2(ROOT / "client/menu/tab_project_worlds.lua", path.parent)
     bg = ROOT / "client/menu/project_background.png"
     if bg.is_file():
         shutil.copy2(bg, path.parent)

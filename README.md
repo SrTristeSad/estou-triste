@@ -102,3 +102,7 @@ Infernal: ilhas de netherrack, pedra negra, basalto, areia das almas, magma e gl
 ## Três regiões e esqueletos
 
 Novos mundos têm apenas Inferno (Y≈36), Habitável (Y≈320, com ilhas nevadas ocasionais longe do início) e Céu (Y≈1060). A atmosfera usa a altitude, com transição a partir de Y=220 ao descer, névoa infernal de até 36 blocos e céu cósmico acima de Y=750. Limite biológico provisório do Inferno: Y≤120. Esqueletos normais de arco e espada de ferro reutilizam o modelo e a IA de VoxeLibre. Nascimento apenas no Inferno em mundos com várias ilhas; o gerador regional usa posições carregadas, chão sólido e limite local de seis esqueletos. Variantes nativas não nascem naturalmente. Dentro do Inferno, são imunes à lava e fogo ambientais; fora dele, queimam e perdem 1 HP/s mesmo na água, à noite ou sob teto, e a combustão cessa ao voltar. Névoa, iluminação, spawn, animação de espada e integração de dano exigem teste no jogo real. Mudanças de geração só em chunks novos; recomenda-se mundo novo.
+
+## Tela de mundos
+
+A aba local do menu foi substituída por uma interface dedicada de mundos salvos com modo, Hardcore, seleção, Jogar, Novo mundo, Voltar e Exclusão com confirmação nativa. Não há seleção de jogo, mods, modo criativo global, hospedagem ou opções de dano nesta tela. Os modos e Hardcore são definidos na criação e lidos do project_world.conf; mundos legados permanecem acessíveis. O menu inicial e a tela de mundos usam layout próprio, sem cabeçalho ou rodapé VoxeLibre. Validação gráfica pendente.
