@@ -172,7 +172,7 @@ local function plan(meta,tier,drain)
         elseif not output("returned",1,ItemStack(prefix.."crucible")) then return nil,"Retire os cadinhos vazios." end
         buffers[metal]=result.remaining
     end
-    input:take_item(used)
+    if used>0 then input:take_item(used) end
     if kind~="cast" then fuel:take_item(1) end
     return {changes=changes,buffers=buffers}
 end

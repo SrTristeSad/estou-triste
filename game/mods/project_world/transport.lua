@@ -123,7 +123,11 @@ c.register_node(pipe,{description="Tubulação refratária",tiles={metaltex},gro
 local function directional_tiles(color)
     return {stone.."^[colorize:"..color..":120",metaltex,metaltex,metaltex,metaltex,stone.."^[colorize:#e0ac4a:150"}
 end
-local function direction(node) return c.facedir_to_dir(node.param2) end
+-- Luanti returns the direction of the back face, not the marked front.
+local function direction(node)
+    local d=c.facedir_to_dir(node.param2)
+    return {x=-d.x,y=-d.y,z=-d.z}
+end
 c.register_node(pump,{description="Bomba de metal líquido (saída na face dourada)",tiles=directional_tiles("#a26442"),paramtype2="facedir",groups=common,
     _mcl_hardness=3,_mcl_blast_resistance=6,
     after_place_node=owner,can_dig=access,
