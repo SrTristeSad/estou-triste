@@ -20,7 +20,8 @@ jobs:
       - run: lua5.1 tests/world_geometry.lua
       - run: lua5.1 tests/world_geology.lua
       - run: lua5.1 tests/world_processing.lua
-      - run: find game client -name '*.lua' -exec luac5.1 -p {} \;
+      - run: lua5.1 tests/world_metallurgy.lua
+      - run: find game client -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
       - run: python3 -m py_compile scripts/patch-client.py
   engine:
     needs: geometry

@@ -15,7 +15,8 @@ project_world={mode=mode,hardcore=hardcore,domestication=mode~="biotec",hostile_
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
 local processing=assert(loadfile(path.."/processing.lua"))(geology)
-assert(loadfile(path.."/machines.lua"))(geology,processing)
+local metallurgy=dofile(path.."/metallurgy.lua")
+assert(loadfile(path.."/machines.lua"))(geology,processing,metallurgy)
 local rewards={"mcl_core:dirt","mcl_core:tree","mcl_core:cobble","mcl_core:dirt","mcl_core:sapling"}
 c.register_node("project_world:oneblock",{
     description="Bloco Único",tiles={"default_stone.png"},groups={handy=1,pickaxey=1},
