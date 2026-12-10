@@ -4,7 +4,7 @@ Base3D é o nome técnico interno. O nome comercial do jogo ainda não foi defin
 
 ## Base existente
 
-O desenvolvimento parte de [base-3d-em-lua](https://github.com/SrTristeSad/base-3d-em-lua), utilizando Luanti (C++) e VoxeLibre (Lua). O repositório original permanece preservado.
+O desenvolvimento começa diretamente dos projetos oficiais, sem incorporar código da Base3D antiga. Luanti 5.18.1 (C++) e VoxeLibre 0.92.4 (Lua). A Base3D antiga permanece preservada e não é dependência.
 
 ## Primeira etapa: cliente Windows
 
@@ -35,4 +35,16 @@ Preservar as licenças e os avisos de autoria do Luanti (LGPL-2.1 ou posterior),
 
 ## Estado atual
 
-Repositório iniciado. O menu está aprovado conceitualmente, mas a integração, compilação e os testes ainda não foram realizados neste repositório.
+Primeira integração do menu nativo e scripts de preparação Windows adicionados. A execução gráfica e a compilação do motor ainda precisam ser validadas. O menu inicial é estrutural; a arte final aprovada ainda não está incorporada.
+
+## Preparar e jogar no Windows
+
+Instale Git e use PowerShell 5.1 ou superior. Na raiz deste repositório:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/prepare-windows.ps1
+```
+
+O script usa o binário oficial Windows x64 do Luanti 5.18.1 e baixa o código do VoxeLibre 0.92.4 do Mesehub. Aplica apenas a integração de menu deste repositório. Execute `dist/windows/JOGAR.bat`. Para obter também os fontes do motor, use `-FetchEngineSource`. Não é uma compilação nova do C++.
+
+O nome comercial continua indefinido. Os diretórios de distribuição e dependências baixadas não são versionados. A geração de mundos ainda é a original do VoxeLibre; as novas mecânicas não foram implementadas.

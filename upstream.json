@@ -1,0 +1,16 @@
+{
+  "luanti": {
+    "version": "5.18.1",
+    "repository": "https://github.com/luanti-org/luanti.git",
+    "commit": "d4692a50d06084b2ad422a8c6b050693563225af",
+    "windows_x64": "https://github.com/luanti-org/luanti/releases/download/5.18.1/luanti-5.18.1-win64.zip"
+  },
+  "voxelibre": {
+    "version": "0.92.4",
+    "repository": "https://git.minetest.land/VoxeLibre/VoxeLibre.git",
+    "tag_candidates": [
+      "0.92.4",
+      "v0.92.4"
+    ]
+  }
+}
