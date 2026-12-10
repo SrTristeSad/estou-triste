@@ -32,7 +32,6 @@ if biomes then assert(loadfile(path.."/fauna.lua"))(G,biomes,seed,storage,dofile
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 assert(loadfile(path.."/spirit_wolf.lua"))(altitude,storage,dofile(path.."/spirit_wolf_rules.lua"))
 assert(loadfile(path.."/dangerous_mobs.lua"))(altitude,dofile(path.."/dangerous_rules.lua"))
-assert(loadfile(path.."/territorial_mobs.lua"))(dofile(path.."/territorial_rules.lua"))
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
 local processing=assert(loadfile(path.."/processing.lua"))(geology)
