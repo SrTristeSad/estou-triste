@@ -26,6 +26,7 @@ jobs:
       - run: lua5.1 tests/world_mining.lua
       - run: lua5.1 tests/world_worker.lua
       - run: lua5.1 tests/world_oneblock.lua
+      - run: lua5.1 tests/world_dragon.lua
       - run: lua5.1 tests/world_trees.lua
       - run: lua5.1 tests/world_regional.lua
       - run: lua5.1 tests/world_altitude.lua

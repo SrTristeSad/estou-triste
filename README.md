@@ -122,3 +122,9 @@ Nos mundos do projeto, agua corrente e fontes evaporam em Y <= 120 (mesmo limite
 ### Criativo e iluminação infernal
 
 O modo criativo sincroniza o inventário nativo de VoxeLibre e concede as permissões de voo e movimento rápido do motor (K/J por padrão). Ao sair do criativo, revoga apenas permissões concedidas pelo projeto. A iluminação infernal mínima passa a 55% com névoa preservada; novos fragmentos recebem glowstone na superfície e shroomlight exposto nas árvores. As mudanças ambientais e de permissões valem para saves existentes, mas decoração de terreno só aparece em novos chunks. Teste gráfico e poderes reais no Windows pendentes.
+
+## Bloco Único e primeiro dragão
+
+O Bloco Único exibe o recurso da fase, mantém o bloco central e exige picareta para coletar pedra ou minério em sobrevivência; quebrar à mão avança a fase sem recompensa. Usa desgaste da ferramenta e preserva a reserva mineral finita. O Criativo mantém a exceção de coleta sem ferramentas. Pedra e minérios comuns já passam pela verificação nativa mcl_autogroup.can_harvest e mcl_item_entity; não foi alterada essa lógica.
+
+O primeiro dragão é uma entidade voadora própria com malha temporária recolorida do VoxeLibre, 40 HP, ataque de mordida de 6 HP, neutro até ser atacado; BioTec detecta jogadores de sobrevivência a até 36 blocos e ataca. Não destrói terreno, não é chefe nem gera portais. Encontros naturais raros em áreas habitáveis carregadas, com um nascimento por célula de 160 blocos; Bloco Único sem nascimento natural. Ovo de teste no Criativo. Domesticação, montaria, modelo autoral e IA de fogo ainda não implementados; valores provisórios. Teste real de voo, colisão, combate e inventário necessário.

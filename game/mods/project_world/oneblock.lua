@@ -13,4 +13,28 @@ function M.reward(n)
     end
     return renew[k%#renew+1]
 end
+-- Match native harvesting: only a pickaxe with sufficient level collects
+-- stone; breaking it with the hand consumes the phase without a reward.
+function M.kind(n)
+    local reward,profile=M.reward(n)
+    if profile then return "ore" end
+    if reward=="mcl_core:cobble" then return "stone" end
+    if reward=="mcl_core:tree" then return "wood" end
+    if reward=="mcl_core:sapling" then return "sapling" end
+    if reward=="mcl_buckets:bucket_water" then return "water" end
+    if reward=="mcl_buckets:bucket_lava" then return "lava" end
+    return "dirt"
+end
+function M.can_collect(n,pickaxe,creative)
+    local kind=M.kind(n)
+    if creative then return true end
+    if kind=="stone" or kind=="ore" then
+        return type(pickaxe)=="table" and (pickaxe.level or 0)>=1
+    end
+    return true
+end
+function M.node(n)
+    local kind=M.kind(n)
+    return kind=="dirt" and "project_world:oneblock" or "project_world:oneblock_"..kind
+end
 return M

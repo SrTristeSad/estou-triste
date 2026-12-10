@@ -36,28 +36,9 @@ assert(loadfile(path.."/tree_felling.lua"))(tree_rules)
 local worker_rules=dofile(path.."/worker_rules.lua")
 assert(loadfile(path.."/worker_robot.lua"))(worker_rules)
 local oneblock=dofile(path.."/oneblock.lua")
-c.register_node("project_world:oneblock",{
-    description="Bloco Único",tiles={"default_stone.png^[colorize:#b5a16c:65"},
-    groups={handy=1,pickaxey=1},_mcl_hardness=0.5,_mcl_blast_resistance=3600000,
-    drop="",diggable=true,on_blast=function() end,
-    on_dig=function(pos,node,digger)
-        if mode~="oneblock" or pos.x~=0 or pos.y~=320 or pos.z~=0 then return end
-        if not digger or not digger:is_player() or c.is_protected(pos,digger:get_player_name()) then return end
-        local n=storage:get_int("oneblock_count")
-        local reward,profile=oneblock.reward(n)
-        local item=profile and project_world.make_mineral_sample(profile) or ItemStack(reward)
-        if not item or item:is_empty() or not c.registered_items[item:get_name()] then return end
-        local inv=digger:get_inventory()
-        if not inv:room_for_item("main",item) then
-            c.chat_send_player(digger:get_player_name(),"Inventário cheio. Libere espaço.")
-            return
-        end
-        inv:add_item("main",item)
-        storage:set_int("oneblock_count",n+1)
-        c.get_meta(pos):set_string("infotext","Bloco Único — "..(n+1).." coletas")
-        -- Never remove the anchor: one safe block is always present.
-    end,
-})
+assert(loadfile(path.."/oneblock_node.lua"))(oneblock,storage,mode)
+local dragon_rules=dofile(path.."/dragon_rules.lua")
+assert(loadfile(path.."/dragon.lua"))(dragon_rules)
 local materials={
     habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
     cosmica={"mcl_end:end_stone","mcl_end:end_stone","mcl_end:end_stone"},
@@ -79,7 +60,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         end
     end
     if mode=="oneblock" then
-        set(0,320,0,"project_world:oneblock")
+        set(0,320,0,oneblock.node(storage:get_int("oneblock_count")))
         return changed,true
     end
     for _,a in ipairs(G.intersections(seed,mode,lo,hi)) do
