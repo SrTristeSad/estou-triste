@@ -47,8 +47,14 @@ powershell -ExecutionPolicy Bypass -File scripts/prepare-windows.ps1
 
 O script usa o binário oficial Windows x64 do Luanti 5.18.1 e baixa o código do VoxeLibre 0.92.4 do Mesehub. Aplica a tela inicial e bloqueia a personalização de skin no jogo. O menu de pausa personalizado exige o executável compilado pelo workflow Windows; o modo local sem -EngineArchive usa o executável oficial. Execute `dist/windows/JOGAR.bat`. Para obter também os fontes do motor, use `-FetchEngineSource`. Não é uma compilação nova do C++.
 
-O nome comercial continua indefinido. Os diretórios de distribuição e dependências baixadas não são versionados. A geração de mundos ainda é a original do VoxeLibre; as novas mecânicas não foram implementadas.
+O nome comercial continua indefinido. Os diretórios de distribuição e dependências baixadas não são versionados. Novos mundos criados pelo diálogo do projeto usam o núcleo de ilhas. Mundos antigos não são convertidos automaticamente.
 
 ## Cliente: regras de interface
 
 A tela inicial abre sem cabeçalho de abas, com navegação lateral. As páginas de mundos, rede, complementos e créditos usam as funções nativas. O menu de pausa mantém os callbacks reais de continuar, configurações, volume, saída e senha multiplayer. A aparência padrão do personagem é fixa; não há seletor de skin nesta etapa. O bloqueio vale para mundos servidos pelo nosso jogo, não para servidores externos de terceiros. Para o fundo original, adicione client/menu/project_background.png sem elementos de UI; na ausência dele, o menu usa a arte disponível na base oficial.
+
+## Núcleo de mundos — fase 1
+
+Cinco modos: Sobrevivência, Ilha Solitária, Bloco Único, BioTec e Criativo. Hardcore é uma opção independente. Novos saves têm project_world.conf. O gerador inicial usa singlenode e ilhas separadas por uma grade de 480 blocos com deslocamento determinístico; valores provisórios. A ilha inicial fica em y=320. As regiões verticais são provisórias e ficam na faixa do Overworld durante a migração. BioTec já guarda a política de hostilidade e proibição de domesticação, mas a IA e o bloqueio de domesticação ainda não estão implementados. A mineração geológica, máquinas, NPCs, dragões, remoção de mobs herdados e progressão completa da ilha solitária/bloco único seguem pendentes. O Hardcore registra morte por jogador; dano em Criativo precisa de validação específica. Não é uma versão comercial pronta.
+
+A execução anterior compilou o C++, mas falhou ao baixar VoxeLibre (HTTP 403). Se possuir o ZIP oficial 0.92.4, use `-GameArchive C:\caminho\voxelibre.zip` para preparar o pacote local sem trocar a versão. A validação de versão e o hash são registrados; a procedência do arquivo local precisa ser conferida pelo usuário.

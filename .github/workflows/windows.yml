@@ -4,13 +4,23 @@ on:
   push:
     paths:
       - 'client/**'
+      - 'game/**'
+      - 'tests/**'
       - 'scripts/**'
       - 'upstream.json'
       - '.github/workflows/windows.yml'
 permissions:
   contents: read
 jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - run: lua5.1 tests/world_geometry.lua
+      - run: python3 -m py_compile scripts/patch-client.py
   engine:
+    needs: geometry
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:

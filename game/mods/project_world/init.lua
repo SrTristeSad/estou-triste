@@ -1,0 +1,110 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+local c=core
+local path=c.get_modpath(c.get_current_modname())
+local config=Settings(c.get_worldpath().."/project_world.conf")
+local mode=config:get("mode")
+if not mode then return end -- do not alter existing legacy worlds
+local valid={survival=true,solitary=true,oneblock=true,biotec=true,creative=true}
+assert(valid[mode],"Unknown project world mode")
+assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use singlenode")
+local G=dofile(path.."/geometry.lua")
+local seed=tostring(c.get_mapgen_setting("seed"))
+local storage=c.get_mod_storage()
+local hardcore=config:get_bool("hardcore",false)
+project_world={mode=mode,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
+local origin={x=0,y=320,z=0}
+local rewards={"mcl_core:dirt","mcl_core:tree","mcl_core:cobble","mcl_core:dirt","mcl_core:sapling"}
+c.register_node("project_world:oneblock",{
+    description="Bloco Único",tiles={"mcl_core_stone.png"},groups={handy=1,pickaxey=1},
+    drop="",diggable=true,
+    on_dig=function(pos,node,digger)
+        if not digger or not digger:is_player() or c.is_protected(pos,digger:get_player_name()) then return end
+        local n=storage:get_int("oneblock_count")
+        local item=rewards[n%#rewards+1]
+        if not c.registered_items[item] then item="mcl_core:dirt" end
+        local leftover=digger:get_inventory():add_item("main",item)
+        if not leftover:is_empty() then return end
+        storage:set_int("oneblock_count",n+1)
+        -- The original block stays in place; it cannot fall into the void.
+    end,
+})
+local materials={
+    habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
+    glacial={"mcl_core:snowblock","mcl_core:ice","mcl_core:stone"},
+    cosmica={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
+    sombria={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
+    infernal={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
+}
+local ids={}
+local function id(name)
+    if not ids[name] then ids[name]=c.get_content_id(name) end
+    return ids[name]
+end
+local function generate(vm,data,data2,emin,emax,area,lo,hi)
+    local changed=false
+    local function set(x,y,z,name)
+        if x>=lo.x and x<=hi.x and y>=lo.y and y<=hi.y and z>=lo.z and z<=hi.z then
+            local i=area:index(x,y,z)
+            data[i]=id(name)
+            if data2 then data2[i]=0 end
+            changed=true
+        end
+    end
+    if mode=="oneblock" then
+        set(0,320,0,"project_world:oneblock")
+        return changed,true
+    end
+    for _,a in ipairs(G.intersections(seed,mode,lo,hi)) do
+        local mat=materials[a.region]
+        for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
+            for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do
+                local bottom,top=G.column(a,x,z)
+                if bottom then
+                    for y=math.max(lo.y,bottom),math.min(hi.y,top) do
+                        set(x,y,z,y==top and mat[1] or (y>=top-3 and mat[2] or mat[3]))
+                    end
+                end
+            end
+        end
+        if a.starter then
+            for y=321,325 do set(5,y,0,"mcl_core:tree") end
+            for x=3,7 do for z=-2,2 do
+                for y=324,326 do
+                    if x~=5 or z~=0 or y==326 then set(x,y,z,"mcl_core:leaves") end
+                end
+            end end
+        end
+    end
+    return changed,true
+end
+-- The upstream mapgen dispatcher is retained, but legacy generators are disabled
+-- for project worlds by the packaging patch. Only this generator is active.
+mcl_mapgen_core.register_generator("project_islands",generate,nil,1,true)
+c.register_on_newplayer(function(player)
+    player:set_pos(G.spawn)
+end)
+c.register_on_joinplayer(function(player)
+    local desired=mode=="creative" and "creative" or "survival"
+    if mcl_gamemode.get_gamemode(player)~=desired then mcl_gamemode.set_gamemode(player,desired) end
+end)
+-- Hardcore state persists per player. Creative damage semantics still require testing.
+if hardcore then
+    c.register_on_prejoinplayer(function(name)
+        if storage:get_int("dead:"..name)==1 then return "Hardcore: personagem eliminado neste mundo." end
+    end)
+    c.register_on_dieplayer(function(player)
+        local name=player:get_player_name()
+        storage:set_int("dead:"..name,1)
+        c.after(0,function() c.kick_player(name,"Hardcore: morte permanente.") end)
+    end)
+end
+-- Void recovery is not a free teleport; fall damage is lethal in survival modes.
+local elapsed=0
+c.register_globalstep(function(dt)
+    elapsed=elapsed+dt
+    if elapsed<0.5 then return end
+    elapsed=0
+    for _,p in ipairs(c.get_connected_players()) do
+        if p:get_pos().y < -25 and (mode~="creative" or hardcore) then p:set_hp(0,{type="set_hp"}) end
+    end
+end)

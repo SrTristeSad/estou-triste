@@ -36,6 +36,12 @@ def menu(runtime):
         text = replace_once(text, 'local last_tab = core.settings:get("maintab_LAST")', 'local last_tab = "project_home"')
         write(path, text)
     shutil.copy2(ROOT / "client/menu/tab_project_home.lua", path.parent)
+    shutil.copy2(ROOT / "client/menu/dlg_project_world.lua", path.parent)
+    text = path.read_text(encoding="utf-8")
+    anchor = 'dofile(menupath .. DIR_DELIM .. "dlg_create_world.lua")'
+    extra = 'dofile(menupath .. DIR_DELIM .. "dlg_project_world.lua")'
+    if extra not in text:
+        write(path, replace_once(text, anchor, anchor + "\n" + extra))
     bg = ROOT / "client/menu/project_background.png"
     if bg.is_file():
         shutil.copy2(bg, path.parent)
@@ -53,6 +59,21 @@ def skins(game):
     text = settings.read_text(encoding="utf-8")
     text = re.sub(r'^mcl_enable_skin_customization\s+[^\n]*\n?', '', text, flags=re.M)
     write(settings, text)
+
+def world(game):
+    path = game / "mods/MAPGEN/mcl_mapgen_core/api.lua"
+    text = path.read_text(encoding="utf-8")
+    anchor = "function mcl_mapgen_core.register_generator(id, lvm_function, node_function, priority, needs_param2)"
+    marker = '    if Settings(minetest.get_worldpath().."/project_world.conf"):get("mode") and id ~= "project_islands" then return end'
+    if marker not in text:
+        write(path, replace_once(text, anchor, anchor + "\n" + marker))
+    spawn = game / "mods/PLAYER/mcl_spawn/init.lua"
+    text = spawn.read_text(encoding="utf-8")
+    anchor = "function mcl_spawn.get_world_spawn_pos()"
+    marker = '    if Settings(core.get_worldpath().."/project_world.conf"):get("mode") then return {x=0,y=321,z=0} end'
+    if marker not in text:
+        write(spawn, replace_once(text, anchor, anchor + "\n" + marker))
+    shutil.copytree(ROOT / "game/mods/project_world", game / "mods/project_world", dirs_exist_ok=True)
 
 def pause(engine):
     path = engine / "src/client/game_formspec.cpp"
@@ -113,6 +134,7 @@ def main():
         menu(args.runtime)
     if args.game:
         skins(args.game)
+        world(args.game)
     if args.engine:
         pause(args.engine)
 
