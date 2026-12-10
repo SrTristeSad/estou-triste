@@ -16,8 +16,10 @@ table.insert(sky.filters,function(player,data)
     if not p then return end
     local region,t=A.atmosphere(p.y)
     local info=mcl_playerinfo[player:get_player_name()]
-    if info and info.node_head and c.get_item_group(info.node_head,"water")>0 then return end
-    if t<=0 then return end
+    if t<=0 or (info and info.node_head and c.get_item_group(info.node_head,"water")>0) then
+        if data.sky then data.sky.fog={fog_distance=-1,fog_start=-1,fog_color="#00000000"} end
+        return
+    end
     local tint=region=="infernal" and "#321419" or "#1D142E"
     local horizon=region=="infernal" and "#54242A" or "#453254"
     local sc=data.sky and data.sky.sky_color or {}

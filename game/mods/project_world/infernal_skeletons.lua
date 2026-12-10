@@ -41,6 +41,10 @@ native.can_spawn=in_world
 native.on_spawn=function() return true end
 native.ignited_by_sunlight=false
 native.sunlight_damage=0
+native.fire_resistant=true
+native.fire_damage_resistant=true
+native.lava_damage=0
+native.fire_damage=0
 for _,name in ipairs({"mobs_mc:stray","mobs_mc:witherskeleton","mobs_mc:wither_skeleton"}) do
     local def=c.registered_entities[name]
     if def then def.can_spawn=function() return false end end
@@ -93,7 +97,8 @@ local function candidate(p)
             local feet={x=x,y=y+1,z=z}
             local a=c.get_node_or_nil(feet)
             local h=c.get_node_or_nil({x=x,y=y+2,z=z})
-            if a and h and a.name=="air" and h.name=="air" and in_world(feet) then
+            if a and h and a.name=="air" and h.name=="air" and in_world(feet) and
+                (c.settings:get_bool("mobs_spawn_protected",true) or not c.is_protected(feet,"")) then
                 for _,player in ipairs(c.get_connected_players()) do
                     local q=player:get_pos()
                     if q and vector.distance(feet,q)<12 then return end
