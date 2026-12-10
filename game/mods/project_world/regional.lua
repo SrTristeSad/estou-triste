@@ -109,7 +109,14 @@ function M.decorate(seed,G,a,set)
                         if h%3==0 then set(lx,lt+2,lz,N.."glowstone") end
                     end
                 elseif top and a.region=="cosmica" then
+                    -- Exposed natural light pillars, spaced by the island grid.
                     local height=3+h%4
+                    local lx,lz=x+3,z+2
+                    local _,lt=M.column(G,a,lx,lz)
+                    if lt then
+                        set(lx,lt+1,lz,E.."end_rod")
+                        if h%3==0 then set(lx,lt+2,lz,E.."end_rod") end
+                    end
                     for y=1,height do set(x,top+y,z,E.."chorus_plant") end
                     set(x,top+height+1,z,E.."chorus_flower")
                     local direction=h%2==0 and 1 or -1
