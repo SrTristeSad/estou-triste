@@ -58,6 +58,48 @@ local function cycle(pos)
     local inv=meta:get_inventory()
     local tool=inv:get_stack("tool",1)
     local fuel=inv:get_stack("fuel",1)
+    -- Batch felling is all-or-nothing: simulate oil, tool wear and inventory
+    -- before removing any log. If the tree is unsafe, retain single-block work.
+    if group=="axey" then
+        local logs=project_world.tree_plan(target,who)
+        if logs then
+            local def=tooldef(tool,group)
+            if not def or not R.work(def,c.get_item_group(node.name,group),0,true,true) then status(pos,"Ferramenta inadequada."); return end
+            local charged=project_world.tree_pay(tool,#logs,def.uses)
+            if not charged then status(pos,"Machado sem durabilidade para a árvore."); return end
+            local credit=meta:get_int("credit")
+            local oil_count=fuel:get_name()==oil and fuel:get_count() or 0
+            local used=0
+            for i=1,#logs do
+                local next_credit,consume=R.fuel(credit,oil_count>used)
+                if next_credit==nil then status(pos,"Óleo insuficiente para a árvore."); return end
+                credit=next_credit; used=used+consume
+            end
+            local leaves=project_world.tree_leaves(logs,target,who)
+            local drops=project_world.tree_leaf_drops(leaves)
+            for _,p in ipairs(logs) do drops[#drops+1]=ItemStack(c.get_node(p).name) end
+            local list={}
+            for i,s in ipairs(inv:get_list("backpack")) do list[i]=ItemStack(s) end
+            for _,s in ipairs(drops) do
+                local rest=ItemStack(s)
+                for i=1,#list do
+                    rest=list[i]:add_item(rest)
+                    if rest:is_empty() then break end
+                end
+                if not rest:is_empty() then status(pos,"Mochila sem espaço para a árvore."); return end
+            end
+            -- Main thread, no asynchronous mutation between validation and commit.
+            for _,p in ipairs(logs) do c.remove_node(p) end
+            project_world.tree_clear_leaves(leaves,who)
+            if used>0 then fuel:take_item(used); inv:set_stack("fuel",1,fuel) end
+            meta:set_int("credit",credit)
+            inv:set_stack("tool",1,charged)
+            inv:set_list("backpack",list)
+            meta:set_int("worked",meta:get_int("worked")+#logs)
+            status(pos,charged:is_empty() and "Árvore coletada. Machado quebrou." or ("Árvore coletada: "..#logs.." troncos."))
+            return
+        end
+    end
     local plan,reason=R.work(tooldef(tool,group),c.get_item_group(node.name,group),
         meta:get_int("credit"),fuel:get_name()==oil,inv:room_for_item("backpack",drop))
     if not plan then
