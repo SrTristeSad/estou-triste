@@ -94,3 +94,7 @@ Ao cortar tronco com machado, o sistema procura a seção natural acima do corte
 ## Controles do protótipo
 
 E abre o inventário nativo, incluindo crafting e armadura no modo Sobrevivência. I substitui E na função auxiliar (Aux1); os controles de gamepad permanecem iguais. O empacotador ajusta as duas teclas sem alterar as demais configurações.
+
+## Regiões verticais
+
+Infernal: ilhas de netherrack, pedra negra, basalto, areia das almas, magma e glowstone, com bosques de fungos carmesim e distorcidos (hifas, copas de verrugas e shroomlight), raízes e uma lagoa de lava contida por ilha. Cósmica/Céu: ilhas de pedra do End e plantas de chorus ramificadas. A distribuição é determinística e recortada por chunk, mantendo as ilhas e jazidas finitas do projeto. Ambas as regiões permanecem no mesmo mundo contínuo; não são dimensões separadas. Os elementos usam IDs da versão VoxeLibre 0.92.4. Não inclui cidades do End, fortalezas, mobs regionais ou portais novos. Mundos já gerados não são substituídos; crie mundo novo para testar. Formas, densidade e comportamento das plantas ainda precisam de validação visual.

@@ -8,6 +8,7 @@ local valid={survival=true,solitary=true,oneblock=true,biotec=true,creative=true
 assert(valid[mode],"Unknown project world mode")
 assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use singlenode")
 local G=dofile(path.."/geometry.lua")
+local regional=dofile(path.."/regional.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
 local storage=c.get_mod_storage()
 local hardcore=config:get_bool("hardcore",false)
@@ -51,9 +52,9 @@ c.register_node("project_world:oneblock",{
 local materials={
     habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
     glacial={"mcl_core:snowblock","mcl_core:ice","mcl_core:stone"},
-    cosmica={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
+    cosmica={"mcl_end:end_stone","mcl_end:end_stone","mcl_end:end_stone"},
     sombria={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
-    infernal={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
+    infernal={"mcl_nether:netherrack","mcl_nether:netherrack","mcl_nether:netherrack"},
 }
 local ids={}
 local function id(name)
@@ -78,12 +79,13 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         local mat=materials[a.region]
         for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
             for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do
-                local bottom,top=G.column(a,x,z)
+                local bottom,top=regional.column(G,a,x,z)
                 if bottom then
                     for y=math.max(lo.y,bottom),math.min(hi.y,top) do
                         local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
+                        material=regional.material(seed,a,x,y,z,top,material)
                         local profile
-                        if y<top-3 and material=="mcl_core:stone" then
+                        if y<top-3 and regional.mineral_host(a,material) then
                             profile=geology.vein(seed,a,x,y,z)
                         end
                         if profile then
@@ -95,6 +97,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
                 end
             end
         end
+        regional.decorate(seed,G,a,set)
         if a.starter then
             -- Two isolated renewable-fluid sources; no automatic ore creation.
             for _,pool in ipairs({{x=-7,z=-4,node="mcl_core:water_source"},{x=-7,z=4,node="mcl_core:lava_source"}}) do
