@@ -3,7 +3,10 @@ local F=dofile("game/mods/project_world/fragments.lua")
 local function p(x,y,z) return {x=x,y=y,z=z} end
 local lo,hi=p(-150,250,-150),p(150,385,150)
 local islands=G.intersections("42","survival",lo,hi)
-assert(#islands==5 and islands[1].starter)
+assert(islands[1].starter)
+local nearby=0
+for _,a in ipairs(islands) do if a.nearby then nearby=nearby+1 end end
+assert(nearby==4) -- Bounds may also intersect a rare distant fragment.
 assert(#G.intersections("42","solitary",lo,hi)==1)
 assert(#G.intersections("42","oneblock",lo,hi)==0)
 local map={}

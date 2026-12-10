@@ -84,7 +84,14 @@ local function house(set,x,y,z,ruin,variant)
 end
 function F.decorate(seed,G,a,set,mode)
     if a.region~="habitavel" then return end
-    if a.starter then starter(set); return end
+    if a.starter then
+        starter(set)
+        if mode~="biotec" then
+            set(8,321,1,"project_world:animal_marker_1")
+            set(-8,321,1,"project_world:animal_marker_3")
+        end
+        return
+    end
     if a.settlement then
         for i,p in ipairs({{-12,-10},{12,-10},{-12,10},{12,10}}) do
             house(set,a.x+p[1],a.y,a.z+p[2],a.settlement=="ruins",i)

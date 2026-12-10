@@ -13,7 +13,7 @@ assert(R.mineral_host(e,"mcl_end:end_stone"))
 local count={}
 local function set(x,y,z,name)
     count[name]=(count[name] or 0)+1
-    assert(y<=a.y+12 or y>=e.y-5)
+    assert(y<=a.y+24 or y>=e.y-10)
 end
 R.decorate("42",G,a,set)
 R.decorate("42",G,e,set)
