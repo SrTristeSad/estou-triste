@@ -132,3 +132,7 @@ O primeiro dragão é uma entidade voadora própria com malha temporária recolo
 ### Modelo original do dragão
 
 Modelo B3D e textura PNG próprios, gerados por `node scripts/generate-dragon.cjs`. Corpo de 1,72 bloco, altura até chifres de 2,1 blocos desde as patas, cabeça de 0,47 bloco de largura, envergadura de aproximadamente 7,2 blocos, quatro patas e cauda articuladas. Animações de voo (1–25), repouso (26–27) e caminhada (28–48); tentativa periódica de pouso em terreno carregado e plano. Mantém comportamento neutro e hostilidade BioTec anteriores. Montaria e domesticação ainda não implementadas. A malha e animações precisam de validação gráfica no Luanti; caixas de colisão representam o corpo, não as asas.
+
+## Geração v3: lagos naturais e cachoeiras
+
+Mundos novos recebem generation_version=3. Mantém v2 e anteriores para não alterar terreno de saves existentes. Relevo habitável mais variado, bacias irregulares de 1–5 blocos de profundidade, margens de terra/areia, canais em declive que atingem a borda real do fragmento. Apenas bacias recebem fontes de água; o motor preenche canais e quedas pela simulação nativa. Ilha inicial preserva os três troncos, lago de água e lago de lava ligados ao canal do gerador, com saída de água para o vazio. Não cria água no Inferno; a evaporação anterior permanece. Testes geométricos não comprovam a reação dos líquidos no cliente. O modelo de dragão anterior não foi alterado nesta revisão; precisa de revisão artística separada.

@@ -9,9 +9,11 @@ assert(valid[mode],"Unknown project world mode")
 assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use singlenode")
 local creative=config:get_bool("creative",mode=="creative")
 if mode=="creative" then mode="survival" end
-local modern=config:get("generation_version")=="2"
+local generation=config:get("generation_version")
+local modern=generation=="2" or generation=="3"
+local natural_water=generation=="3"
 local G=dofile(path..(modern and "/geometry.lua" or "/geometry_legacy.lua"))
-local fragments=dofile(path.."/fragments.lua")
+local fragments=natural_water and assert(loadfile(path.."/fragments_v3.lua"))(dofile(path.."/hydrology.lua")) or dofile(path.."/fragments.lua")
 local regional=dofile(path.."/regional.lua")
 local altitude=dofile(path.."/altitude.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
@@ -64,6 +66,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         return changed,true
     end
     for _,a in ipairs(G.intersections(seed,mode,lo,hi)) do
+        if natural_water then fragments.prepare(G,a,seed) end
         local mat=materials[a.region]
         for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
             for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do

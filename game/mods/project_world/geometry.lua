@@ -59,6 +59,11 @@ function M.column(a,x,z)
     if not central and not village then
         top=top+math.floor(math.sin(dx*0.14+phase)*3+math.cos(dz*0.15-phase)*3+math.sin((dx+dz)*0.27)*2)
     end
+    if a.terrain_v3 and a.region=="habitavel" and not central and not village then
+        local ridge=math.sin(dx*0.075+phase*2)*math.cos(dz*0.082-phase)
+        local broken=math.sin(dx*0.31+dz*0.21+phase)*math.sin(dz*0.34)
+        top=a.y+math.floor(ridge*9+broken*3+math.sin(dx*0.16+dz*0.09)*4)
+    end
     local bottom=top-math.max(1,math.floor(a.depth*(1-q)^0.62*(0.88+0.12*math.cos(dx*0.29+dz*0.2))))
     return bottom,top
 end
