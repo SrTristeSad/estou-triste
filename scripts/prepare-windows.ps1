@@ -56,7 +56,7 @@ $runtime = Split-Path -Parent $exe[0].Directory.FullName
 if (!(Test-Path (Join-Path $runtime 'builtin/mainmenu/init.lua'))) { $runtime = $exe[0].Directory.FullName }
 $init = Join-Path $runtime 'builtin/mainmenu/init.lua'
 if (!(Test-Path $init)) { throw 'Menu nativo ausente no pacote.' }
-$menu = Get-Content -Raw $init
+$menu = [IO.File]::ReadAllText($init)
 $anchor = 'tv_main:add(tabs.local_game)'
 if (($menu.Split([string[]]@($anchor),[StringSplitOptions]::None).Length - 1) -ne 1) { throw 'API do menu mudou: revisao manual necessaria.' }
 $insertion = 'tv_main:add(dofile(menupath .. DIR_DELIM .. "tab_project_home.lua"))' + "`n`t" + $anchor

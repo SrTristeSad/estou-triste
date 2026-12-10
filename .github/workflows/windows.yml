@@ -1,0 +1,40 @@
+name: Windows - preparar cliente
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'client/**'
+      - 'scripts/**'
+      - 'upstream.json'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar cliente e fontes oficiais
+        shell: pwsh
+        run: ./scripts/prepare-windows.ps1 -FetchEngineSource
+      - name: Verificar pacote
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'dist/windows'
+          foreach ($path in @('JOGAR.bat','SOURCE-MANIFEST.json','builtin/mainmenu/tab_project_home.lua','games/voxelibre/game.conf')) {
+            if (!(Test-Path (Join-Path $root $path))) { throw "Ausente: $path" }
+          }
+          Get-Content (Join-Path $root 'SOURCE-MANIFEST.json')
+          $exe = @(Get-ChildItem $root -Recurse -File | Where-Object { $_.Name -in @('luanti.exe','minetest.exe') })
+          if ($exe.Count -ne 1) { throw 'Executavel invalido' }
+          $versionLog = Join-Path $env:RUNNER_TEMP 'engine-version.txt'
+          $p = Start-Process -FilePath $exe[0].FullName -ArgumentList '--version' -Wait -PassThru -RedirectStandardOutput $versionLog
+          Get-Content $versionLog
+          if ($p.ExitCode -ne 0) { throw 'Falha no teste --version' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cliente-windows-x64-prototipo
+          path: dist/windows/
+          if-no-files-found: error
