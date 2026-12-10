@@ -39,7 +39,9 @@ table.insert(sky.filters,function(player,data)
     end
     local natural=data.day_night_ratio
     if natural==nil then natural=0.25+0.75*(1-math.abs(c.get_timeofday()-0.5)*2) end
-    local dark=region=="infernal" and 0.12 or 0.30
+    -- Keep terrain legible in the reddish fog; preserve stronger native effects.
+    local dark=region=="infernal" and 0.55 or 0.30
+    if data.day_night_ratio then dark=math.max(dark,data.day_night_ratio) end
     data.day_night_ratio=natural*(1-t)+dark*t
 end)
 local elapsed=0

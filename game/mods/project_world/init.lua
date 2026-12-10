@@ -133,10 +133,7 @@ mcl_mapgen_core.register_generator("project_islands",generate,nil,1,true)
 c.register_on_newplayer(function(player)
     player:set_pos(G.spawn)
 end)
-c.register_on_joinplayer(function(player)
-    local desired=creative and "creative" or "survival"
-    if mcl_gamemode.get_gamemode(player)~=desired then mcl_gamemode.set_gamemode(player,desired) end
-end)
+dofile(path.."/creative_powers.lua")
 -- Hardcore state persists per player. Creative damage semantics still require testing.
 if hardcore then
     c.register_on_prejoinplayer(function(name)

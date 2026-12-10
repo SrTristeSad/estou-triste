@@ -30,6 +30,7 @@ jobs:
       - run: lua5.1 tests/world_regional.lua
       - run: lua5.1 tests/world_altitude.lua
       - run: lua5.1 tests/world_infernal_water.lua
+      - run: lua5.1 tests/world_creative_powers.lua
       - run: lua5.1 tests/world_menu_selection.lua
       - run: lua5.1 tests/menu_theme.lua
       - run: find game client -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p

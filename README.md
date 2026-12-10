@@ -118,3 +118,7 @@ Criativo é uma opção independente em Sobrevivência, Ilha Solitária, Bloco �
 ### Limite da agua
 
 Nos mundos do projeto, agua corrente e fontes evaporam em Y <= 120 (mesmo limite do Inferno usado pelos esqueletos). O callback de transformacao de liquidos remove a agua nova, e um ABM limitado a altitude limpa fontes existentes e colocacoes por mods em blocos carregados. Lava e geradores acima do limite nao sao modificados. Nao existe barreira solida. Validacao no cliente pendente.
+
+### Criativo e iluminação infernal
+
+O modo criativo sincroniza o inventário nativo de VoxeLibre e concede as permissões de voo e movimento rápido do motor (K/J por padrão). Ao sair do criativo, revoga apenas permissões concedidas pelo projeto. A iluminação infernal mínima passa a 55% com névoa preservada; novos fragmentos recebem glowstone na superfície e shroomlight exposto nas árvores. As mudanças ambientais e de permissões valem para saves existentes, mas decoração de terreno só aparece em novos chunks. Teste gráfico e poderes reais no Windows pendentes.
