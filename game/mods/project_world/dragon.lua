@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- First native flying animal. Temporary recolored upstream mesh; no boss,
+-- First native flying animal. Original procedural mount-sized model; no boss,
 -- portal, crystals, explosion or terrain destruction logic.
 local R=...
 local c=core
@@ -38,18 +38,44 @@ local function target(self,pos)
     end
     return best
 end
+local function pose(self,name)
+    if self.pose==name then return end
+    self.pose=name
+    local frames={fly={x=1,y=25},rest={x=26,y=27},walk={x=28,y=48}}
+    self.object:set_animation(frames[name],name=="walk" and 20 or 24,0.15,true)
+end
+-- Ground checks use the body footprint, not the full span of the wings.
+local function ground_at(x,z,y)
+    for gy=math.floor(y)+1,math.floor(y)-13,-1 do
+        local p={x=math.floor(x+0.5),y=gy,z=math.floor(z+0.5)}
+        local node=c.get_node_or_nil(p)
+        local def=node and c.registered_nodes[node.name]
+        if def and def.walkable and (def.liquidtype==nil or def.liquidtype=="none") then
+            local safe=true
+            for dx=-1,1 do for dz=-1,1 do
+                local base=c.get_node_or_nil({x=p.x+dx,y=gy,z=p.z+dz})
+                local bd=base and c.registered_nodes[base.name]
+                if not bd or not bd.walkable or (bd.liquidtype and bd.liquidtype~="none") then safe=false end
+                for dy=1,2 do if not open({x=p.x+dx,y=gy+dy,z=p.z+dz}) then safe=false end end
+            end end
+            if safe then return {x=p.x,y=gy+1.21,z=p.z} end
+            return nil
+        end
+    end
+end
 c.register_entity(name,{
     initial_properties={hp_max=40,physical=true,collide_with_objects=false,
-        collisionbox={-0.9,-0.6,-0.9,0.9,1.1,0.9},selectionbox={-1.4,-0.7,-1.4,1.4,1.4,1.4},
-        visual="mesh",mesh="mobs_mc_dragon.b3d",textures={"mobs_mc_dragon.png^[colorize:#527C37:85"},
-        visual_size={x=1.3,y=1.3},static_save=true,pointable=true},
+        collisionbox={-0.48,-0.70,-0.91,0.48,0.78,0.91},selectionbox={-0.65,-0.70,-1.10,0.65,1.42,1.58},
+        visual="mesh",mesh="project_dragon.b3d",textures={"project_dragon.png"},
+        visual_size={x=1,y=1},static_save=true,pointable=true},
     on_activate=function(self,data)
         local saved=data~="" and c.deserialize(data,true) or nil
         self.home=type(saved)=="table" and saved.home or self.object:get_pos()
         self.provoked=nil;self.anger=0;self.attack_clock=0;self.phase=0;self.tick=0
         self.object:set_armor_groups({fleshy=100})
         self.object:set_acceleration({x=0,y=0,z=0})
-        self.object:set_animation({x=0,y=20},12,0,true)
+        self.object:set_animation({x=1,y=25},24,0,true)
+        self.pose="fly"; self.land_clock=0; self.ground_clock=0; self.state="air"
     end,
     get_staticdata=function(self) return c.serialize({home=self.home}) end,
     on_punch=function(self,puncher)
@@ -65,6 +91,46 @@ c.register_entity(name,{
         if self.tick<0.2 then return end
         self.tick=0
         local p=target(self,pos)
+        self.land_clock=self.land_clock+0.2
+        if p and self.state~="air" then
+            self.state="air";self.landing=nil;self.land_clock=0
+            pose(self,"fly")
+        end
+        if not p and self.state=="air" and self.land_clock>=35 then
+            self.land_clock=0
+            self.landing=ground_at(pos.x,pos.z,pos.y)
+            if self.landing then self.state="landing" end
+        end
+        if self.state=="landing" then
+            local g=self.landing
+            if not g or not ground_at(g.x,g.z,g.y-1) then self.state="air";self.landing=nil
+            elseif dist(pos,g)<0.35 then
+                self.object:set_pos(g); self.object:set_velocity({x=0,y=0,z=0})
+                self.state="ground";self.ground_clock=0;pose(self,"rest");return
+            else
+                local dir=vector.direction(pos,g)
+                self.object:set_velocity(vector.multiply(dir,math.min(2,dist(pos,g)*3)))
+                return
+            end
+        end
+        if self.state=="ground" then
+            self.ground_clock=self.ground_clock+0.2
+            if self.ground_clock>=12 then
+                self.state="air";self.land_clock=0;pose(self,"fly")
+                self.object:set_velocity({x=0,y=3,z=0});return
+            end
+            if self.ground_clock>4 and self.ground_clock<9 then
+                local yaw=self.object:get_yaw() or 0
+                local dx,dz=math.sin(yaw),math.cos(yaw)
+                local g=ground_at(pos.x+dx*1.4,pos.z+dz*1.4,pos.y-1)
+                if g and math.abs(g.y-pos.y)<0.35 then
+                    pose(self,"walk")
+                    self.object:set_velocity({x=dx*0.7,y=0,z=dz*0.7});return
+                end
+            end
+            pose(self,"rest");self.object:set_velocity({x=0,y=0,z=0});return
+        end
+        pose(self,"fly")
         local dest
         if p then
             local q=p:get_pos()
