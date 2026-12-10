@@ -10,8 +10,8 @@ local variants={
     sapling={description="Muda",tiles={"default_sapling.png"},groups={handy=1},hardness=0.3},
     stone={description="Pedra",tiles={"default_stone.png"},groups={pickaxey=1},hardness=1.5},
     ore={description="Rocha mineral",tiles={"default_stone.png^[colorize:#a58e72:45"},groups={pickaxey=1},hardness=2},
-    water={description="Água",tiles={"default_water.png"},groups={handy=1},hardness=0.5},
-    lava={description="Lava",tiles={"default_lava.png"},groups={handy=1},hardness=0.5},
+    water={description="Água",tiles={"mcl_core_water_source_animation.png^[verticalframe:16:0"},groups={handy=1},hardness=0.5},
+    lava={description="Lava",tiles={"mcl_core_lava_source_animation.png^[verticalframe:16:0"},groups={handy=1},hardness=0.5},
 }
 local function refresh(pos)
     local n=storage:get_int("oneblock_count")
