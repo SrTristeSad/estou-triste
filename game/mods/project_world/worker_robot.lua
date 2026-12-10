@@ -158,7 +158,7 @@ c.register_craftitem(marker,{
 c.register_craftitem(prefix.."wood_charge",{description="Madeira preparada para extração de óleo",inventory_image="default_wood.png^[colorize:#6b4a28:90"})
 c.register_craftitem(oil,{description="Óleo de madeira",inventory_image="default_clay_lump.png^[colorize:#a76b1d:150",stack_max=64})
 -- Existing furnace consumes its ordinary fuel: oil is never a free craft.
-c.register_craft({type="shapeless",output=prefix.."wood_charge",recipe={"group:tree"}})
+c.register_craft({type="shapeless",output=prefix.."wood_charge",recipe={"group:tree","mcl_core:stick"}})
 c.register_craft({type="cooking",output=oil,recipe=prefix.."wood_charge",cooktime=8})
 c.register_craft({output=robot,recipe={
     {"mcl_core:iron_ingot","mcl_copper:copper_ingot","mcl_core:iron_ingot"},

@@ -338,6 +338,8 @@ c.register_abm({label="Automação industrial",nodenames={"group:project_industr
             if batch then status(pos,tier,"Processando automaticamente..."); timer:start(tier.seconds) end
         end
     end})
+c.register_lbm({name=prefix.."casting_fuel_v1",nodenames={prefix.."casting_machine"},run_at_every_load=false,
+    action=function(pos) status(pos,machine_defs[prefix.."casting_machine"],"Fundição: abasteça com carvão.") end})
 local cobble,stick,iron="mcl_core:cobble","mcl_core:stick","mcl_core:iron_ingot"
 local function craft(name,recipe) c.register_craft({output=prefix..name,recipe=recipe}) end
 craft("crusher",{{cobble,stick,cobble},{cobble,"",cobble},{cobble,cobble,cobble}})
