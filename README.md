@@ -114,3 +114,7 @@ Tema comum do cliente em `client/menu/project_menu_theme.lua`: início, mundos e
 ## Geração de fragmentos v2
 
 Criativo é uma opção independente em Sobrevivência, Ilha Solitária, Bloco Único e BioTec. Saves antigos mantêm a geometria anterior; mundos novos recebem generation_version=2. O mundo habitável tem fragmentos irregulares, árvores, vegetação, lagos, cavernas simples, rochas e jazidas finitas. A ilha inicial contém três árvores e duas lagoas ligadas por um canal com desnível para reação natural de água e lava, sem máquina geradora. Ilhas grandes são raras (alvo de 9% das ilhas habitáveis distantes); a maioria recebe quatro casas de vila ou ruínas. Marcadores geram uma população inicial de animais e, nas vilas, aldeões nativos, uma vez quando carregados perto de jogadores. BioTec não gera essa população até existir IA hostil apropriada. Não há cidades completas, economia persistente ou novas espécies nesta fase. O comportamento real dos líquidos, a população, a aparência e a integração gráfica precisam ser testados. Crie um mundo novo.
+
+### Limite da agua
+
+Nos mundos do projeto, agua corrente e fontes evaporam em Y <= 120 (mesmo limite do Inferno usado pelos esqueletos). O callback de transformacao de liquidos remove a agua nova, e um ABM limitado a altitude limpa fontes existentes e colocacoes por mods em blocos carregados. Lava e geradores acima do limite nao sao modificados. Nao existe barreira solida. Validacao no cliente pendente.

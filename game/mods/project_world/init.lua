@@ -19,6 +19,7 @@ local storage=c.get_mod_storage()
 local hardcore=config:get_bool("hardcore",false)
 project_world={mode=mode,creative=creative,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
 assert(loadfile(path.."/atmosphere.lua"))(altitude)
+assert(loadfile(path.."/infernal_water.lua"))(altitude)
 dofile(path.."/population.lua")
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 local geology=dofile(path.."/geology.lua")
