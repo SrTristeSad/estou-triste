@@ -34,6 +34,19 @@ function M.intersections(seed, mode, lo, hi)
     if mode=="oneblock" then return out end
     add({x=0,y=320,z=0,radius=mode=="solitary" and 12 or 22,depth=18,region="habitavel",starter=true})
     if mode=="solitary" then return out end
+    -- First exploration ring: clear gaps, varying heights, visible from spawn.
+    -- Farther islands retain the existing 480-block grid.
+    local nearby={
+        {x=76,y=322,z=8,radius=18,depth=17},
+        {x=-69,y=310,z=25,radius=16,depth=20},
+        {x=12,y=335,z=-81,radius=21,depth=23},
+        {x=30,y=303,z=84,radius=17,depth=19},
+    }
+    for _,a in ipairs(nearby) do
+        a.region="habitavel"
+        a.nearby=true
+        add(a)
+    end
     for _,r in ipairs(M.regions) do
         if r.y+24>=lo.y and r.y-64<=hi.y then
             for gx=math.floor((lo.x-140)/M.spacing),math.floor((hi.x+140)/M.spacing) do

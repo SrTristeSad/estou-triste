@@ -1,71 +1,84 @@
 -- SPDX-License-Identifier: LGPL-2.1-or-later
--- Custom world creation dialog for our packaged game only.
-local modes={"survival","solitary","oneblock","biotec","creative"}
-local descriptions={
-    "Explore ilhas distantes e desenvolva sua base.",
-    "Uma ilha natural e nenhum outro terreno.",
-    "Um bloco regenerável em um mundo vazio.",
-    "Toda vida será hostil. Sem domesticação (IA em desenvolvimento).",
-    "Construa com recursos ilimitados.",
+local modes={
+    {id="survival",title="Sobrevivência",desc="Ilhas próximas e distantes para explorar."},
+    {id="solitary",title="Ilha Solitária",desc="Uma única ilha natural, sem outras ilhas."},
+    {id="oneblock",title="Bloco Único",desc="Comece em um bloco que fornece recursos."},
+    {id="biotec",title="BioTec",desc="Vida hostil e tecnologia. IA em desenvolvimento."},
+    {id="creative",title="Criativo",desc="Construa e experimente sem limite de recursos."},
 }
-local function form(data)
-    return "formspec_version[6]size[12,7.2]"..
-        "label[0.5,0.4;Criar mundo]"..
-        "field[0.5,1.05;11,0.8;worldname;Nome;"..core.formspec_escape(data.name).."]"..
-        "field[0.5,2.2;11,0.8;seed;Semente (opcional);"..core.formspec_escape(data.seed).."]"..
-        "label[0.5,3.2;Modo de jogo]"..
-        "dropdown[0.5,3.6;11,0.8;mode;Sobrevivência,Ilha Solitária,Bloco Único,BioTec,Criativo;"..data.mode..";true]"..
-        "label[0.5,4.65;"..core.formspec_escape(descriptions[data.mode]).."]"..
-        "checkbox[0.5,5.3;hardcore;Hardcore - morte permanente;"..tostring(data.hardcore).."]"..
-        "button[0.5,6.15;5.2,0.75;cancel;Cancelar]"..
-        "style[create;bgcolor=#A76D17]"..
-        "button[6.3,6.15;5.2,0.75;create;Criar]"
+local function form(d)
+    local esc=core.formspec_escape
+    local f={"formspec_version[6]size[13.8,10.1,true]bgcolor[#101820;true]",
+        "box[0.2,0.2;13.4,9.7;#18232EF5]",
+        "style_type[label;textcolor=#F3F4F6]",
+        "style_type[button;bgcolor=#2C3946;textcolor=#FFFFFF;border=false]",
+        "label[0.65,0.52;CRIAR NOVO MUNDO]",
+        "field[0.65,1.32;12.5,0.76;worldname;Nome do mundo;"..esc(d.name).."]",
+        "field_close_on_enter[worldname;false]",
+        "label[0.65,2.35;Escolha o modo de jogo]"}
+    for i,m in ipairs(modes) do
+        local y=2.72+(i-1)*0.87
+        local button="pick_"..i
+        f[#f+1]="style["..button..";bgcolor="..(d.mode==i and "#A76D17" or "#2C3946")..";font=bold]"
+        f[#f+1]="button[0.65,"..y..";3.8,0.75;"..button..";"..esc(m.title).."]"
+        f[#f+1]="label[4.75,"..(y+0.36)..";"..esc(m.desc).."]"
+    end
+    f[#f+1]="box[0.65,7.1;12.5,0.035;#435364]"
+    f[#f+1]="checkbox[0.65,7.48;hardcore;Hardcore - morte permanente;"..tostring(d.hardcore).."]"
+    f[#f+1]="button[9.0,7.2;4.15,0.68;advanced;"..(d.advanced and "Ocultar opções" or "Opções avançadas").."]"
+    if d.advanced then
+        f[#f+1]="field[0.65,8.35;12.5,0.67;seed;Semente (vazio = aleatória);"..esc(d.seed).."]field_close_on_enter[seed;false]"
+    end
+    if d.error then f[#f+1]="label[0.65,8.98;"..esc(d.error).."]" end
+    f[#f+1]="button[0.65,9.23;5.0,0.58;cancel;Voltar]"
+    f[#f+1]="style[create;bgcolor=#A76D17;font=bold]button[8.15,9.23;5.0,0.58;create;Criar mundo]"
+    return table.concat(f)
 end
 local function buttons(this,fields)
     local d=this.data
     d.name=fields.worldname or d.name
     d.seed=fields.seed or d.seed
-    local index=tonumber(fields.mode)
-    if index and modes[index] then d.mode=index end
     if fields.hardcore then d.hardcore=fields.hardcore=="true" end
+    for i in ipairs(modes) do
+        if fields["pick_"..i] then d.mode=i; d.error=nil; return true end
+    end
+    if fields.advanced then d.advanced=not d.advanced; return true end
     if fields.cancel then this:delete(); return true end
-    if fields.create then
-        local name=d.name:match("^%s*(.-)%s*$")
-        if name=="" then name="Mundo "..tostring(os.time()) end
-        if menudata.worldlist:uid_exists_raw(name) then
-            gamedata.errormessage="Já existe um mundo com esse nome."
-            return true
-        end
-        local game=pkgmgr.find_by_gameid("voxelibre")
-        if not game then gamedata.errormessage="Jogo não instalado."; return true end
-        local err=core.create_world(name,game.id,{fixed_map_seed=d.seed,mg_name="singlenode",mg_flags="nocaves,nodungeons,nodecorations,noores"})
-        if err then gamedata.errormessage=err; return true end
-        local world
-        for _,w in ipairs(core.get_worlds()) do
-            if w.name==name and w.gameid==game.id then world=w; break end
-        end
-        if not world then gamedata.errormessage="Mundo criado, mas caminho não encontrado."; return true end
-        local conf=Settings(world.path..DIR_DELIM.."project_world.conf")
-        conf:set("mode",modes[d.mode])
-        conf:set_bool("hardcore",d.hardcore)
-        if not conf:write() then gamedata.errormessage="Não foi possível gravar regras do mundo."; return true end
-        local mt=Settings(world.path..DIR_DELIM.."world.mt")
-        mt:set_bool("creative_mode",modes[d.mode]=="creative")
-        mt:set_bool("enable_damage",modes[d.mode]~="creative" or d.hardcore)
-        if not mt:write() then gamedata.errormessage="Não foi possível gravar world.mt."; return true end
-        core.settings:set("menu_last_game",game.id)
-        menudata.worldlist:set_filtercriteria(game.id)
-        menudata.worldlist:refresh()
-        core.settings:set("mainmenu_last_selected_world",menudata.worldlist:raw_index_by_uid(name))
-        this:delete()
+    if not fields.create then return fields.hardcore~=nil end
+    local name=d.name:match("^%s*(.-)%s*$")
+    if name=="" then name="Mundo "..tostring(os.time()) end
+    if menudata.worldlist:uid_exists_raw(name) then d.error="Já existe um mundo com esse nome."; return true end
+    local game=pkgmgr.find_by_gameid("voxelibre")
+    if not game then d.error="Jogo não instalado."; return true end
+    local err=core.create_world(name,game.id,{fixed_map_seed=d.seed,mg_name="singlenode",mg_flags="nocaves,nodungeons,nodecorations,noores"})
+    if err then d.error=tostring(err); return true end
+    local world
+    for _,w in ipairs(core.get_worlds()) do
+        if w.name==name and w.gameid==game.id then world=w; break end
+    end
+    if not world then d.error="Mundo criado, mas caminho não encontrado."; return true end
+    local conf=Settings(world.path..DIR_DELIM.."project_world.conf")
+    conf:set("mode",modes[d.mode].id)
+    conf:set_bool("hardcore",d.hardcore)
+    local mt=Settings(world.path..DIR_DELIM.."world.mt")
+    mt:set_bool("creative_mode",modes[d.mode].id=="creative")
+    mt:set_bool("enable_damage",modes[d.mode].id~="creative" or d.hardcore)
+    if not mt:write() or not conf:write() then
+        d.error="Falha ao gravar as regras do mundo. Verifique permissões."
         return true
     end
-    return fields.mode~=nil or fields.hardcore~=nil
+    core.settings:set("menu_last_game",game.id)
+    menudata.worldlist:set_filtercriteria(game.id)
+    menudata.worldlist:refresh()
+    core.settings:set("mainmenu_last_selected_world",menudata.worldlist:raw_index_by_uid(name))
+    this:delete()
+    return true
 end
 local original=create_create_world_dlg
 function create_create_world_dlg()
-    if core.settings:get("menu_last_game")~="voxelibre" then return original() end
+    -- Packaged game is the default even if menu_last_game has not been set.
+    if not pkgmgr.find_by_gameid("voxelibre") then return original() end
     local dlg=dialog_create("sp_create_world",form,buttons,nil)
-    dlg.data={name="",seed="",mode=1,hardcore=false}
+    dlg.data={name="Meu mundo",seed="",mode=1,hardcore=false,advanced=false}
     return dlg
 end

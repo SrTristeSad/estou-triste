@@ -23,19 +23,27 @@ local mining=dofile(path.."/mining.lua")
 assert(loadfile(path.."/rock_breaker.lua"))(mining)
 local worker_rules=dofile(path.."/worker_rules.lua")
 assert(loadfile(path.."/worker_robot.lua"))(worker_rules)
-local rewards={"mcl_core:dirt","mcl_core:tree","mcl_core:cobble","mcl_core:dirt","mcl_core:sapling"}
+local oneblock=dofile(path.."/oneblock.lua")
 c.register_node("project_world:oneblock",{
-    description="Bloco Único",tiles={"default_stone.png"},groups={handy=1,pickaxey=1},
-    drop="",diggable=true,
+    description="Bloco Único",tiles={"default_stone.png^[colorize:#b5a16c:65"},
+    groups={handy=1,pickaxey=1},_mcl_hardness=0.5,_mcl_blast_resistance=3600000,
+    drop="",diggable=true,on_blast=function() end,
     on_dig=function(pos,node,digger)
+        if mode~="oneblock" or pos.x~=0 or pos.y~=320 or pos.z~=0 then return end
         if not digger or not digger:is_player() or c.is_protected(pos,digger:get_player_name()) then return end
         local n=storage:get_int("oneblock_count")
-        local item=rewards[n%#rewards+1]
-        if not c.registered_items[item] then item="mcl_core:dirt" end
-        local leftover=digger:get_inventory():add_item("main",item)
-        if not leftover:is_empty() then return end
+        local reward,profile=oneblock.reward(n)
+        local item=profile and project_world.make_mineral_sample(profile) or ItemStack(reward)
+        if not item or item:is_empty() or not c.registered_items[item:get_name()] then return end
+        local inv=digger:get_inventory()
+        if not inv:room_for_item("main",item) then
+            c.chat_send_player(digger:get_player_name(),"Inventário cheio. Libere espaço.")
+            return
+        end
+        inv:add_item("main",item)
         storage:set_int("oneblock_count",n+1)
-        -- The original block stays in place; it cannot fall into the void.
+        c.get_meta(pos):set_string("infotext","Bloco Único — "..(n+1).." coletas")
+        -- Never remove the anchor: one safe block is always present.
     end,
 })
 local materials={
