@@ -20,4 +20,8 @@ assert(b.x==c.x and b.z==c.z and b.radius==c.radius)
 assert(G.column(a[1],0,0)==302)
 assert(G.column(a[1],100,0)==nil)
 assert(#G.intersections("42","survival",p(150,280,-30),p(250,340,30))==0)
+assert(#G.regions==3)
+for _,r in ipairs(G.regions) do assert(r.name~="sombria" and r.name~="glacial") end
+assert(#G.intersections("42","survival",p(-100,130,-100),p(100,190,100))==0)
+assert(#G.intersections("42","survival",p(-100,580,-100),p(100,660,100))==0)
 print("Geometry checks passed")

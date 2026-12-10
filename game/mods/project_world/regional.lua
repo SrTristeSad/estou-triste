@@ -31,6 +31,11 @@ function M.column(G,a,x,z)
 end
 function M.material(seed,a,x,y,z,top,normal)
     if a.region=="cosmica" then return E.."end_stone" end
+    if a.region=="habitavel" and not a.starter and not a.nearby and
+        hash(seed..":snow:"..a.x..":"..a.z)%5==0 then
+        if y==top then return "mcl_core:snowblock" end
+        if y>=top-2 then return "mcl_core:dirt" end
+    end
     if a.region~="infernal" then return normal end
     local dx,dz=math.abs(x-a.x),math.abs(z-a.z)
     if dx<=3 and dz<=3 then

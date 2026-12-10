@@ -9,10 +9,13 @@ assert(valid[mode],"Unknown project world mode")
 assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use singlenode")
 local G=dofile(path.."/geometry.lua")
 local regional=dofile(path.."/regional.lua")
+local altitude=dofile(path.."/altitude.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
 local storage=c.get_mod_storage()
 local hardcore=config:get_bool("hardcore",false)
 project_world={mode=mode,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
+assert(loadfile(path.."/atmosphere.lua"))(altitude)
+assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
 local processing=assert(loadfile(path.."/processing.lua"))(geology)
@@ -51,9 +54,7 @@ c.register_node("project_world:oneblock",{
 })
 local materials={
     habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
-    glacial={"mcl_core:snowblock","mcl_core:ice","mcl_core:stone"},
     cosmica={"mcl_end:end_stone","mcl_end:end_stone","mcl_end:end_stone"},
-    sombria={"mcl_core:stone","mcl_core:stone","mcl_core:stone"},
     infernal={"mcl_nether:netherrack","mcl_nether:netherrack","mcl_nether:netherrack"},
 }
 local ids={}

@@ -3,9 +3,7 @@
 local M = {}
 M.regions = {
     {name="infernal", y=36, radius=44},
-    {name="sombria", y=158, radius=48},
     {name="habitavel", y=320, radius=62},
-    {name="glacial", y=620, radius=48},
     {name="cosmica", y=1060, radius=42},
 }
 M.spacing = 480
