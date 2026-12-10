@@ -73,7 +73,7 @@ local function allowed(pos,player)
 end
 local function accept(tier,list,stack)
     local name=stack:get_name()
-    if list=="fuel" and tier.kind~="cast" then return fuel_ok(stack) and stack:get_count() or 0 end
+    if list=="fuel" then return fuel_ok(stack) and stack:get_count() or 0 end
     if list=="vessel" and (tier.kind=="melt" or tier.kind=="cast") then
         return name==prefix.."crucible" and stack:get_count() or 0
     end
@@ -127,7 +127,7 @@ local function plan(meta,tier,drain)
         end
         if not pipe_metal then return nil,"Aguardando metal líquido pela tubulação." end
     elseif accept(tier,"input",input)==0 then return nil,"Insira o material correto." end
-    if kind~="cast" and not fuel_ok(fuel) then return nil,"Insira carvão mineral ou vegetal." end
+    if not fuel_ok(fuel) then return nil,"Insira carvão mineral ou vegetal." end
     local used=1
     if kind=="crush" then
         local crushed=ItemStack(prefix.."crushed_ore")
@@ -173,7 +173,7 @@ local function plan(meta,tier,drain)
         buffers[metal]=result.remaining
     end
     if used>0 then input:take_item(used) end
-    if kind~="cast" then fuel:take_item(1) end
+    fuel:take_item(1)
     return {changes=changes,buffers=buffers}
 end
 local function commit(meta,batch)
@@ -190,7 +190,7 @@ local function formspec(tier,meta,message)
         "label[0.5,5.25;"..c.formspec_escape(message).."]",
         "list[current_player;main;0.5,5.9;9,3;9]list[current_player;main;0.5,9;9,1;]",
         "listring[context;input]listring[current_player;main]"}
-    if tier.kind~="cast" then f[#f+1]="label[2.5,0.95;Combustível]list[context;fuel;2.5,1.3;1,1;]" end
+    f[#f+1]="label[2.5,0.95;Combustível]list[context;fuel;2.5,1.3;1,1;]"
     if tier.kind=="melt" or tier.kind=="cast" then f[#f+1]="label[4.6,0.95;Cadinho]list[context;vessel;4.6,1.3;1,1;]" end
     if tier.kind=="separate" then f[#f+1]="label[6,2.55;Rejeito]list[context;residue;6,2.9;1,1;]" end
     if tier.kind=="cast" then
@@ -327,7 +327,7 @@ function api.solid_sink(pos,stack)
         if accept(tier,list,stack)>0 then return c.get_meta(pos):get_inventory(),list end
     end
 end
-c.register_abm({label="Automação industrial",nodenames={"group:project_industrial_machine"},interval=2,chance=1,
+c.register_abm({label="Automação industrial",nodenames={"group:project_industrial_machine"},interval=2,chance=1,catch_up=false,
     action=function(pos,node)
         local meta=c.get_meta(pos)
         if meta:get_int("auto")~=1 or not api.owned(pos,meta:get_string("owner")) then return end

@@ -21,6 +21,8 @@ local logistics=dofile(path.."/logistics.lua")
 assert(loadfile(path.."/transport.lua"))(geology,metallurgy,logistics)
 local mining=dofile(path.."/mining.lua")
 assert(loadfile(path.."/rock_breaker.lua"))(mining)
+local worker_rules=dofile(path.."/worker_rules.lua")
+assert(loadfile(path.."/worker_robot.lua"))(worker_rules)
 local rewards={"mcl_core:dirt","mcl_core:tree","mcl_core:cobble","mcl_core:dirt","mcl_core:sapling"}
 c.register_node("project_world:oneblock",{
     description="Bloco Único",tiles={"default_stone.png"},groups={handy=1,pickaxey=1},
@@ -84,6 +86,14 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
             end
         end
         if a.starter then
+            -- Two isolated renewable-fluid sources; no automatic ore creation.
+            for _,pool in ipairs({{x=-7,z=-4,node="mcl_core:water_source"},{x=-7,z=4,node="mcl_core:lava_source"}}) do
+                for dx=-1,1 do for dz=-1,1 do
+                    set(pool.x+dx,320,pool.z+dz,"mcl_core:stone")
+                    if dx==0 and dz==0 then set(pool.x,321,pool.z,pool.node)
+                    else set(pool.x+dx,321,pool.z+dz,"mcl_core:stone") end
+                end end
+            end
             for y=321,325 do set(5,y,0,"mcl_core:tree") end
             for x=3,7 do for z=-2,2 do
                 for y=324,326 do
