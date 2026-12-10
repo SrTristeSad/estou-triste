@@ -17,8 +17,26 @@ sword.shooter_avoid_enemy=false
 sword.strafes=false
 sword.damage=4
 sword.reach=2
-sword.textures={{"mobs_mc_empty.png","mobs_mc_skeleton.png","default_tool_steelsword.png"}}
-sword.animation=table.copy(original.animation)
+-- The archer mesh has a bow-shaped wield slot. The native wither mesh
+-- contains a sword-shaped slot with the correct hand pivot and UV order.
+local melee=assert(mcl_mobs.registered_mobs["mobs_mc:witherskeleton"])
+sword.mesh=melee.mesh
+sword.textures={{"mobs_mc_empty.png","default_tool_steelsword.png","mobs_mc_wither_skeleton.png^[colorize:#D0D0C8:145"}}
+sword.head_swivel=melee.head_swivel
+sword.head_bone_position=melee.head_bone_position
+sword.head_eye_height=melee.head_eye_height
+sword.visual_size={x=1,y=1}
+sword.animation=table.copy(melee.animation)
+-- Force the corrected mesh and texture on saved warriors, too.
+local old_custom=sword.do_custom
+sword.do_custom=function(self,dt)
+    if not self._project_sword_visual_fixed then
+        self._project_sword_visual_fixed=true
+        self.base_texture=table.copy(sword.textures[1])
+        self.object:set_properties({mesh=sword.mesh,textures=sword.textures[1],visual_size=sword.visual_size})
+    end
+    if old_custom then return old_custom(self,dt) end
+end
 sword.animation.punch_start=110
 sword.animation.punch_end=130
 sword.animation.punch_speed=25

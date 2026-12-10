@@ -26,6 +26,7 @@ assert(loadfile(path.."/atmosphere.lua"))(altitude)
 assert(loadfile(path.."/infernal_water.lua"))(altitude)
 dofile(path.."/population.lua")
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
+assert(loadfile(path.."/spirit_wolf.lua"))(altitude,storage,dofile(path.."/spirit_wolf_rules.lua"))
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
 local processing=assert(loadfile(path.."/processing.lua"))(geology)
@@ -41,8 +42,12 @@ local worker_rules=dofile(path.."/worker_rules.lua")
 assert(loadfile(path.."/worker_robot.lua"))(worker_rules)
 local oneblock=dofile(path.."/oneblock.lua")
 assert(loadfile(path.."/oneblock_node.lua"))(oneblock,storage,mode)
-local dragon_rules=dofile(path.."/dragon_rules.lua")
-assert(loadfile(path.."/dragon.lua"))(dragon_rules)
+-- project_dragons registers the same legacy Emberscale entity name itself.
+-- Its independent spawner handles all three species when installed.
+if not c.get_modpath("project_dragons") then
+    local dragon_rules=dofile(path.."/dragon_rules.lua")
+    assert(loadfile(path.."/dragon.lua"))(dragon_rules)
+end
 local materials={
     habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
     cosmica={"mcl_end:end_stone","mcl_end:end_stone","mcl_end:end_stone"},
