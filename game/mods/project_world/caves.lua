@@ -56,7 +56,11 @@ local function candidate(G,a,ex,ez,dx,dz,length,radius)
         local q=(ox*ox+oz*oz)/(edge*edge)
         if q<=1 then
             local height=3+math.floor(3*(1-q))
-            if not carve(cx+ox,cz+oz,floor+1,floor+height,false) then return end
+            -- Keep the descending stair where it overlaps the chamber.
+            local old=plan.columns[key(cx+ox,cz+oz)]
+            local low=old and old.low or floor+1
+            local high=math.max(floor+height,low+2,old and old.high or low+2)
+            if not carve(cx+ox,cz+oz,low,high,false) then return end
         end
     end end
     plan.chamber={x=cx,y=floor+1,z=cz,radius=radius}
