@@ -27,7 +27,9 @@ if ($GameArchive) {
     $candidates = @(Get-ChildItem $extracted -Filter 'game.conf' -Recurse -File)
     if ($candidates.Count -ne 1) { throw 'Arquivo do VoxeLibre invalido.' }
     $game = $candidates[0].Directory.FullName
-    if (!(Select-String -Path $candidates[0].FullName -Pattern '^version\s*=\s*0\.92\.4\s*
+    if (!(Select-String -Path $candidates[0].FullName -Pattern '^version\s*=\s*0\.92\.4\s*$' -Quiet)) { throw 'O arquivo precisa ser da versao 0.92.4.' }
+    $gameCommit = 'archive-sha256:' + (Get-FileHash $gameArchivePath -Algorithm SHA256).Hash
+} elseif (!(Test-Path $game)) {
     $tag = $null
     foreach ($candidate in $lock.voxelibre.tag_candidates) {
         $ref = & git ls-remote --exit-code --tags $lock.voxelibre.repository ('refs/tags/' + $candidate)

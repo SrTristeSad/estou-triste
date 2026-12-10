@@ -19,6 +19,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.1
       - run: lua5.1 tests/world_geometry.lua
       - run: lua5.1 tests/world_geology.lua
+      - run: lua5.1 tests/world_processing.lua
       - run: find game client -name '*.lua' -exec luac5.1 -p {} \;
       - run: python3 -m py_compile scripts/patch-client.py
   engine:
@@ -60,6 +61,13 @@ jobs:
         with:
           name: engine-windows-custom
           path: engine-artifact
+      - name: Verificar sintaxe PowerShell
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/prepare-windows.ps1').Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Out-String | Write-Error }
       - name: Preparar cliente completo
         shell: pwsh
         run: |
