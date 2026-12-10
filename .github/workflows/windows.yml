@@ -91,12 +91,15 @@ jobs:
           $errors = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/prepare-windows.ps1').Path, [ref]$tokens, [ref]$errors)
           if ($errors.Count -gt 0) { $errors | Out-String | Write-Error }
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/fetch-voxelibre.ps1').Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Out-String | Write-Error }
       - name: Preparar cliente completo
         shell: pwsh
         run: |
           $archive = @(Get-ChildItem engine-artifact -Filter '*.zip')
           if ($archive.Count -ne 1) { throw 'Pacote do motor invalido' }
-          ./scripts/prepare-windows.ps1 -EngineArchive $archive[0].FullName
+          ./scripts/fetch-voxelibre.ps1 -Destination '.upstream/voxelibre-0.92.4.zip'
+          ./scripts/prepare-windows.ps1 -EngineArchive $archive[0].FullName -GameArchive '.upstream/voxelibre-0.92.4.zip'
       - name: Verificar pacote
         shell: pwsh
         run: |
