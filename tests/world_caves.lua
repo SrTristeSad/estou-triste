@@ -4,6 +4,7 @@ local C=dofile("game/mods/project_world/caves.lua")
 local function p(x,y,z) return {x=x,y=y,z=z} end
 local function prepare(a,seed)
     a.terrain_v3=true
+    a.terrain_v5=true
     H.prepare(G,a,seed)
     C.prepare(G,a,seed)
 end

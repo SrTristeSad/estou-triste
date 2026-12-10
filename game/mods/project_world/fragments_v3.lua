@@ -9,7 +9,7 @@ local function hash(s)
     return h
 end
 local function key(seed,a,x,z) return seed..":"..a.x..":"..a.z..":"..x..":"..z end
-local H,caves=...
+local H,caves,biomes=...
 function F.prepare(G,a,seed)
     a.terrain_v3=true
     H.prepare(G,a,seed)
@@ -90,7 +90,8 @@ function F.decorate(seed,G,a,set,mode)
             set(a.x+4,a.y+1,a.z-3,"project_world:resident_marker")
         end
     end
-    for dx=-a.radius+5,a.radius-5,9 do for dz=-a.radius+5,a.radius-5,9 do
+    local spacing=biomes and biomes.spacing(a) or 9
+    for dx=-a.radius+5,a.radius-5,spacing do for dz=-a.radius+5,a.radius-5,spacing do
         local h=hash(key(seed,a,dx,dz)); local x,z=a.x+dx+h%3,a.z+dz+math.floor(h/3)%3
         local rx,rz=x-a.x,z-a.z
         if rx*rx+rz*rz<=(a.radius*0.69)^2 and not pond_rim(a,x,z) and (not caves or not caves.near_entrance(a,x,z)) and
@@ -98,7 +99,8 @@ function F.decorate(seed,G,a,set,mode)
             local bottom,top=G.column(a,x,z)
             bottom,top=F.column(G,a,x,z,bottom,top)
             if top then
-                if h%4~=0 then tree(set,x,top,z,4+h%3)
+                if biomes then biomes.plant(G,a,set,x,top,z,h)
+                elseif h%4~=0 then tree(set,x,top,z,4+h%3)
                 else set(x,top+1,z,"mcl_flowers:tallgrass") end
             end
         end

@@ -99,6 +99,15 @@ function M.prepare(G,a,seed)
             end
         end
     end
+    -- The original 48 attempts can all reject the starter's rugged
+    -- slopes. V5 uses an independently checked western approach.
+    if a.terrain_v5 and a.starter and a.radius==32 and #a.caves==0 then
+        local plan=candidate(G,a,-19,-12,1,0,8,3)
+        if plan then
+            a.caves[1]=plan
+            for k,v in pairs(plan.columns) do used[k]=v end
+        end
+    end
     a.cave_columns=used
 end
 function M.carved(a,x,y,z)

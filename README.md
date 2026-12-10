@@ -140,3 +140,7 @@ Mundos novos recebem generation_version=3. Mantém v2 e anteriores para não alt
 ## Geração V4 — cavernas naturais
 
 Mundos novos usam generation_version=4: entradas de superfície, corredores de três blocos de largura com descida em degraus e câmaras subterrâneas de contorno irregular. A geração é determinística por ilha, evita bacias e canais, preserva três blocos de base e pelo menos dois de teto fora da entrada. Ilhas grandes podem ter até três sistemas separados; a presença depende do espaço real disponível. Desativa as cavidades antigas da V3 apenas nos novos mundos V4. Mundos V1–V3 mantêm a sua versão. Não altera o módulo local project_dragons. A iluminação natural e a exploração no cliente precisam de teste gráfico.
+
+## Geração V5 — biomas habitáveis
+
+Cinco biomas dominantes por ilha: pradaria, floresta, selva, taiga e deserto. Madeira, folhas, vegetação e solos nativos do VoxeLibre; densidade diferente por bioma. Lagos e canais permanecem e prevalecem sobre o clima (oásis no deserto, água sem congelamento automático na taiga). A ilha inicial mantém a geração de recursos e uma alternativa verificada de entrada de caverna no oeste. A ilha solitária menor não recebe caverna garantida. Mundos V1–V4 mantêm a geração anterior, inclusive a ausência possível de caverna inicial na V4. Novos mundos V5 são necessários para os biomas. Nenhum arquivo do módulo local dos três dragões é substituído. A renderização e a física real ainda precisam ser testadas no cliente.

@@ -10,11 +10,12 @@ assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use sin
 local creative=config:get_bool("creative",mode=="creative")
 if mode=="creative" then mode="survival" end
 local generation=config:get("generation_version")
-local modern=generation=="2" or generation=="3" or generation=="4"
-local natural_water=generation=="3" or generation=="4"
-local caves=generation=="4" and dofile(path.."/caves.lua") or nil
+local modern=generation=="2" or generation=="3" or generation=="4" or generation=="5"
+local natural_water=generation=="3" or generation=="4" or generation=="5"
+local caves=(generation=="4" or generation=="5") and dofile(path.."/caves.lua") or nil
+local biomes=generation=="5" and dofile(path.."/biomes.lua") or nil
 local G=dofile(path..(modern and "/geometry.lua" or "/geometry_legacy.lua"))
-local fragments=natural_water and assert(loadfile(path.."/fragments_v3.lua"))(dofile(path.."/hydrology.lua"),caves) or dofile(path.."/fragments.lua")
+local fragments=natural_water and assert(loadfile(path.."/fragments_v3.lua"))(dofile(path.."/hydrology.lua"),caves,biomes) or dofile(path.."/fragments.lua")
 local regional=dofile(path.."/regional.lua")
 local altitude=dofile(path.."/altitude.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
@@ -66,7 +67,8 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         set(0,320,0,oneblock.node(storage:get_int("oneblock_count")))
         return changed,true
     end
-    for _,a in ipairs(G.intersections(seed,mode,lo,hi)) do
+    for _,a in ipairs(G.intersections(seed,mode,lo,hi,biomes~=nil)) do
+        if biomes then biomes.prepare(G,a,seed) end
         if natural_water then fragments.prepare(G,a,seed) end
         if caves then caves.prepare(G,a,seed) end
         local mat=materials[a.region]
@@ -78,6 +80,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
                     for y=math.max(lo.y,bottom),math.min(hi.y,top) do
                         local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
                         material=regional.material(seed,a,x,y,z,top,material)
+                        if biomes then material=biomes.material(G,a,x,y,z,top,material) end
                         if modern then material=fragments.material(seed,a,x,y,z,top,material) end
                         if caves and caves.carved(a,x,y,z) then material="air" end
                         local profile

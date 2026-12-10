@@ -22,11 +22,11 @@ local function island(seed,r,gx,gz)
     end
     return a
 end
-function M.intersections(seed,mode,lo,hi)
+function M.intersections(seed,mode,lo,hi,v5)
     local out={}
     local function add(a)
         if a.x+a.radius+8>=lo.x and a.x-a.radius-8<=hi.x and a.z+a.radius+8>=lo.z and a.z-a.radius-8<=hi.z
-            and a.y+24>=lo.y and a.y-a.depth-12<=hi.y then out[#out+1]=a end
+            and a.y+(v5 and 36 or 24)>=lo.y and a.y-a.depth-12<=hi.y then out[#out+1]=a end
     end
     if mode=="oneblock" then return out end
     add({x=0,y=320,z=0,radius=mode=="solitary" and 22 or 32,depth=24,region="habitavel",starter=true,shape=0.7})
@@ -36,7 +36,7 @@ function M.intersections(seed,mode,lo,hi)
         a.region="habitavel"; a.nearby=true; a.shape=hash(seed..":"..a.x)%628/100; add(a)
     end
     for _,r in ipairs(M.regions) do
-        if r.y+44>=lo.y and r.y-95<=hi.y then
+        if r.y+(v5 and 64 or 44)>=lo.y and r.y-95<=hi.y then
             for gx=math.floor((lo.x-112)/M.spacing),math.floor((hi.x+112)/M.spacing) do
                 for gz=math.floor((lo.z-112)/M.spacing),math.floor((hi.z+112)/M.spacing) do
                     if gx~=0 or gz~=0 or r.name~="habitavel" then add(island(seed,r,gx,gz)) end
