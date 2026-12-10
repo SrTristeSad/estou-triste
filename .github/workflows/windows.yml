@@ -1,4 +1,4 @@
-name: Windows - preparar cliente
+name: Windows - cliente nativo
 on:
   workflow_dispatch:
   push:
@@ -10,28 +10,61 @@ on:
 permissions:
   contents: read
 jobs:
-  package:
-    runs-on: windows-latest
-    timeout-minutes: 20
+  engine:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Preparar cliente e fontes oficiais
+      - name: Obter Luanti oficial
+        run: |
+          git clone --branch 5.18.1 --depth 1 --recurse-submodules https://github.com/luanti-org/luanti.git engine
+          test "$(git -C engine rev-parse HEAD)" = d4692a50d06084b2ad422a8c6b050693563225af
+          python3 scripts/patch-client.py --engine engine
+      - name: Instalar ferramentas oficiais de build
+        working-directory: engine
+        run: |
+          source ./util/ci/common.sh
+          install_mingw_deps 64 true
+          sudo ./util/buildbot/download_toolchain.sh /usr
+      - name: Compilar cliente modificado
+        working-directory: engine
+        run: |
+          EXISTING_MINETEST_DIR=$PWD ./util/buildbot/buildwin64.sh B
+          mkdir -p ../engine-artifact
+          cp B/build/*.zip ../engine-artifact/
+          test "$(find ../engine-artifact -name '*.zip' | wc -l)" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-windows-custom
+          path: engine-artifact/*.zip
+          if-no-files-found: error
+  package:
+    needs: engine
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-windows-custom
+          path: engine-artifact
+      - name: Preparar cliente completo
         shell: pwsh
-        run: ./scripts/prepare-windows.ps1 -FetchEngineSource
+        run: |
+          $archive = @(Get-ChildItem engine-artifact -Filter '*.zip')
+          if ($archive.Count -ne 1) { throw 'Pacote do motor invalido' }
+          ./scripts/prepare-windows.ps1 -EngineArchive $archive[0].FullName
       - name: Verificar pacote
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
           $root = 'dist/windows'
           foreach ($path in @('JOGAR.bat','SOURCE-MANIFEST.json','builtin/mainmenu/tab_project_home.lua','games/voxelibre/game.conf')) {
             if (!(Test-Path (Join-Path $root $path))) { throw "Ausente: $path" }
           }
-          Get-Content (Join-Path $root 'SOURCE-MANIFEST.json')
+          if (!(Select-String -Quiet -SimpleMatch 'local mcl_skins_enabled = false' (Join-Path $root 'games/voxelibre/mods/PLAYER/mcl_skins/init.lua'))) { throw 'Skins nao bloqueadas' }
           $exe = @(Get-ChildItem $root -Recurse -File | Where-Object { $_.Name -in @('luanti.exe','minetest.exe') })
           if ($exe.Count -ne 1) { throw 'Executavel invalido' }
-          $versionLog = Join-Path $env:RUNNER_TEMP 'engine-version.txt'
-          $p = Start-Process -FilePath $exe[0].FullName -ArgumentList '--version' -Wait -PassThru -RedirectStandardOutput $versionLog
-          Get-Content $versionLog
+          $p = Start-Process -FilePath $exe[0].FullName -ArgumentList '--version' -Wait -PassThru -NoNewWindow
           if ($p.ExitCode -ne 0) { throw 'Falha no teste --version' }
       - uses: actions/upload-artifact@v4
         with:

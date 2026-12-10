@@ -1,4 +1,4 @@
-param([switch]$FetchEngineSource)
+param([switch]$FetchEngineSource, [string]$EngineArchive)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
@@ -7,6 +7,7 @@ $cache = Join-Path $root '.upstream'
 $dist = Join-Path $root 'dist/windows'
 $stage = Join-Path $root 'dist/windows-stage'
 New-Item -ItemType Directory -Force $cache, (Join-Path $root 'dist') | Out-Null
+if (!(Get-Command python -ErrorAction SilentlyContinue)) { throw 'Instale Python 3 antes de executar.' }
 if (!(Get-Command git -ErrorAction SilentlyContinue)) { throw 'Instale Git antes de executar.' }
 if (Test-Path $dist) { throw 'dist/windows ja existe. Preserve os mundos e renomeie a pasta antes de preparar outro pacote.' }
 if (Test-Path $stage) { throw 'dist/windows-stage ja existe. Revise a preparacao anterior e remova apenas a pasta de staging se necessario.' }
@@ -43,7 +44,7 @@ if ($FetchEngineSource) {
     if ($LASTEXITCODE -ne 0 -or $engineCommit -ne $lock.luanti.commit) { throw 'Revisao inesperada do Luanti.' }
 }
 
-$zip = Join-Path $cache ('luanti-' + $lock.luanti.version + '-win64.zip')
+$zip = if ($EngineArchive) { (Resolve-Path $EngineArchive).Path } else { Join-Path $cache ('luanti-' + $lock.luanti.version + '-win64.zip') }
 if (!(Test-Path $zip)) {
     Invoke-WebRequest -UseBasicParsing -Uri $lock.luanti.windows_x64 -OutFile ($zip + '.partial')
     Move-Item ($zip + '.partial') $zip
@@ -56,24 +57,23 @@ $runtime = Split-Path -Parent $exe[0].Directory.FullName
 if (!(Test-Path (Join-Path $runtime 'builtin/mainmenu/init.lua'))) { $runtime = $exe[0].Directory.FullName }
 $init = Join-Path $runtime 'builtin/mainmenu/init.lua'
 if (!(Test-Path $init)) { throw 'Menu nativo ausente no pacote.' }
-$menu = [IO.File]::ReadAllText($init)
-$anchor = 'tv_main:add(tabs.local_game)'
-if (($menu.Split([string[]]@($anchor),[StringSplitOptions]::None).Length - 1) -ne 1) { throw 'API do menu mudou: revisao manual necessaria.' }
-$insertion = 'tv_main:add(dofile(menupath .. DIR_DELIM .. "tab_project_home.lua"))' + "`n`t" + $anchor
-$menu = $menu.Replace($anchor,$insertion)
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-[IO.File]::WriteAllText($init,$menu,$utf8)
-Copy-Item (Join-Path $root 'client/menu/tab_project_home.lua') (Join-Path $runtime 'builtin/mainmenu/tab_project_home.lua')
+& python (Join-Path $root 'scripts/patch-client.py') --runtime $runtime
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao aplicar o menu inicial.' }
 $games = Join-Path $runtime 'games'
 New-Item -ItemType Directory -Force $games | Out-Null
 $target = Join-Path $games 'voxelibre'
 if (Test-Path $target) { throw 'O pacote ja contem voxelibre.' }
 New-Item -ItemType Directory -Path $target | Out-Null
 Get-ChildItem -Force $game | Where-Object { $_.Name -ne '.git' } | Copy-Item -Destination $target -Recurse
+& python (Join-Path $root 'scripts/patch-client.py') --game $target
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao desativar skins.' }
+$config = Join-Path $runtime 'minetest.conf'
+if (!(Test-Path $config)) { [IO.File]::WriteAllText($config, "language = pt_BR`n", $utf8) }
 $relativeExe = $exe[0].FullName.Substring($runtime.Length).TrimStart('\')
 $bat = "@echo off`r`ncd /d `"%~dp0`"`r`n`"%~dp0$relativeExe`"`r`n"
 [IO.File]::WriteAllText((Join-Path $runtime 'JOGAR.bat'),$bat,[Text.Encoding]::ASCII)
-$manifest = [ordered]@{luanti_version=$lock.luanti.version;luanti_commit=$lock.luanti.commit;voxelibre_version=$lock.voxelibre.version;voxelibre_commit=$gameCommit;windows_archive_sha256=(Get-FileHash $zip -Algorithm SHA256).Hash;engine_source=$lock.luanti.repository;game_source=$lock.voxelibre.repository;modifications='Native menu extension from this repository'}
+$manifest = [ordered]@{luanti_version=$lock.luanti.version;luanti_commit=$lock.luanti.commit;voxelibre_version=$lock.voxelibre.version;voxelibre_commit=$gameCommit;windows_archive_sha256=(Get-FileHash $zip -Algorithm SHA256).Hash;engine_source=$lock.luanti.repository;game_source=$lock.voxelibre.repository;pause_menu_custom=[bool]$EngineArchive;modifications='Native menu and fixed skin policy from this repository'}
 [IO.File]::WriteAllText((Join-Path $runtime 'SOURCE-MANIFEST.json'),($manifest | ConvertTo-Json),$utf8)
 Copy-Item (Join-Path $root 'README.md') (Join-Path $runtime 'PROJECT-README.md')
 if ($runtime -eq $stage) { Move-Item $stage $dist } else { Move-Item $runtime $dist; Remove-Item $stage -Recurse -Force }

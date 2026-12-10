@@ -35,16 +35,20 @@ Preservar as licenças e os avisos de autoria do Luanti (LGPL-2.1 ou posterior),
 
 ## Estado atual
 
-Primeira integração do menu nativo e scripts de preparação Windows adicionados. A execução gráfica e a compilação do motor ainda precisam ser validadas. O menu inicial é estrutural; a arte final aprovada ainda não está incorporada.
+Tela inicial simplificada, patch C++ de pausa e bloqueio de skins adicionados. Compilação e execução gráfica ainda precisam ser validadas. A arte final de fundo ainda não está incorporada.
 
 ## Preparar e jogar no Windows
 
-Instale Git e use PowerShell 5.1 ou superior. Na raiz deste repositório:
+Instale Git, Python 3 e use PowerShell 5.1 ou superior. Na raiz deste repositório:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/prepare-windows.ps1
 ```
 
-O script usa o binário oficial Windows x64 do Luanti 5.18.1 e baixa o código do VoxeLibre 0.92.4 do Mesehub. Aplica apenas a integração de menu deste repositório. Execute `dist/windows/JOGAR.bat`. Para obter também os fontes do motor, use `-FetchEngineSource`. Não é uma compilação nova do C++.
+O script usa o binário oficial Windows x64 do Luanti 5.18.1 e baixa o código do VoxeLibre 0.92.4 do Mesehub. Aplica a tela inicial e bloqueia a personalização de skin no jogo. O menu de pausa personalizado exige o executável compilado pelo workflow Windows; o modo local sem -EngineArchive usa o executável oficial. Execute `dist/windows/JOGAR.bat`. Para obter também os fontes do motor, use `-FetchEngineSource`. Não é uma compilação nova do C++.
 
 O nome comercial continua indefinido. Os diretórios de distribuição e dependências baixadas não são versionados. A geração de mundos ainda é a original do VoxeLibre; as novas mecânicas não foram implementadas.
+
+## Cliente: regras de interface
+
+A tela inicial abre sem cabeçalho de abas, com navegação lateral. As páginas de mundos, rede, complementos e créditos usam as funções nativas. O menu de pausa mantém os callbacks reais de continuar, configurações, volume, saída e senha multiplayer. A aparência padrão do personagem é fixa; não há seletor de skin nesta etapa. O bloqueio vale para mundos servidos pelo nosso jogo, não para servidores externos de terceiros. Para o fundo original, adicione client/menu/project_background.png sem elementos de UI; na ausência dele, o menu usa a arte disponível na base oficial.
