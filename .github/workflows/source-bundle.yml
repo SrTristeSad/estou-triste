@@ -1,0 +1,26 @@
+name: Fontes do cliente
+on:
+  push:
+    paths:
+      - 'client/**'
+      - 'game/**'
+      - 'scripts/**'
+      - '.github/workflows/source-bundle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-source
+          path: |
+            client/
+            game/
+            scripts/
+            README.md
+            upstream.json
+          if-no-files-found: error
