@@ -82,6 +82,12 @@ Get-ChildItem -Force $game | Where-Object { $_.Name -ne '.git' } | Copy-Item -De
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao aplicar as regras do jogo.' }
 $config = Join-Path $runtime 'minetest.conf'
 if (!(Test-Path $config)) { [IO.File]::WriteAllText($config, "language = pt_BR`n", $utf8) }
+# Project controls: E opens inventory; I takes over the old auxiliary key.
+# Keep the default gamepad assignments unchanged.
+$configText = [IO.File]::ReadAllText($config)
+$configText = [regex]::Replace($configText, '(?m)^[ \t]*keymap_(inventory|aux1)[ \t]*=[^\r\n]*(?:\r?\n|$)', '')
+$configText = $configText.TrimEnd() + "`nkeymap_inventory = SYSTEM_SCANCODE_8|GAMEPAD_BUTTON_3`nkeymap_aux1 = SYSTEM_SCANCODE_12|GAMEPAD_BUTTON_2`n"
+[IO.File]::WriteAllText($config, $configText, $utf8)
 $relativeExe = $exe[0].FullName.Substring($runtime.Length).TrimStart('\')
 $bat = "@echo off`r`ncd /d `"%~dp0`"`r`n`"%~dp0$relativeExe`"`r`n"
 [IO.File]::WriteAllText((Join-Path $runtime 'JOGAR.bat'),$bat,[Text.Encoding]::ASCII)

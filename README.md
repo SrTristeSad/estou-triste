@@ -90,3 +90,7 @@ Quatro ilhas iniciais adicionais em Sobrevivência, BioTec e Criativo, com cerca
 ## Derrubada de árvores
 
 Ao cortar tronco com machado, o sistema procura a seção natural acima do corte e galhos ligados. Madeira colocada pelo jogador após esta atualização é marcada, áreas protegidas e árvores conectadas a outra base bloqueiam a derrubada automática. Caso haja dúvida, corta apenas o bloco escolhido. Árvores muito grandes ou de tronco múltiplo ainda usam corte manual. O tronco abaixo do corte permanece. Folhas não compartilhadas caem e geram drops nativos (mudas, gravetos e maçãs conforme a espécie). O robô usa a mesma seleção, pagando uma ação de óleo e um uso do machado por tronco, e só derruba se toda a produção couber na mochila. Madeira já colocada em saves antigos não tem marcação retroativa; a detecção é conservadora, não garante identificar todas as construções antigas. Animação física de tombamento ainda não implementada. Teste gráfico pendente.
+
+## Controles do protótipo
+
+E abre o inventário nativo, incluindo crafting e armadura no modo Sobrevivência. I substitui E na função auxiliar (Aux1); os controles de gamepad permanecem iguais. O empacotador ajusta as duas teclas sem alterar as demais configurações.
