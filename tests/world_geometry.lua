@@ -1,4 +1,4 @@
-local G=dofile("game/mods/project_world/geometry.lua")
+local G=dofile("game/mods/project_world/geometry_legacy.lua")
 local function p(x,y,z) return {x=x,y=y,z=z} end
 local lo,hi=p(-50,280,-50),p(50,340,50)
 local a=G.intersections("42","survival",lo,hi)

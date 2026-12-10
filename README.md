@@ -110,3 +110,7 @@ A aba local do menu foi substituída por uma interface dedicada de mundos salvos
 ## Identidade dos menus
 
 Tema comum do cliente em `client/menu/project_menu_theme.lua`: início, mundos e criação mantêm layouts dedicados; multijogador, complementos e créditos recebem cabeçalho e retorno ao início, preservando os controles internos nativos. Configurações e diálogos secundários recebem a paleta comum sem reescrever suas funções. Pausa C++ mantém o layout compacto existente. Inventário, crafting e interfaces dos mods durante a partida não são redesenhados nesta fase. Validação gráfica pendente.
+
+## Geração de fragmentos v2
+
+Criativo é uma opção independente em Sobrevivência, Ilha Solitária, Bloco Único e BioTec. Saves antigos mantêm a geometria anterior; mundos novos recebem generation_version=2. O mundo habitável tem fragmentos irregulares, árvores, vegetação, lagos, cavernas simples, rochas e jazidas finitas. A ilha inicial contém três árvores e duas lagoas ligadas por um canal com desnível para reação natural de água e lava, sem máquina geradora. Ilhas grandes são raras (alvo de 9% das ilhas habitáveis distantes); a maioria recebe quatro casas de vila ou ruínas. Marcadores geram uma população inicial de animais e, nas vilas, aldeões nativos, uma vez quando carregados perto de jogadores. BioTec não gera essa população até existir IA hostil apropriada. Não há cidades completas, economia persistente ou novas espécies nesta fase. O comportamento real dos líquidos, a população, a aparência e a integração gráfica precisam ser testados. Crie um mundo novo.

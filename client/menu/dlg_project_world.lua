@@ -4,7 +4,6 @@ local modes={
     {id="solitary",title="Ilha Solitária",desc="Uma única ilha natural, sem outras ilhas."},
     {id="oneblock",title="Bloco Único",desc="Comece em um bloco que fornece recursos."},
     {id="biotec",title="BioTec",desc="Vida hostil e tecnologia. IA em desenvolvimento."},
-    {id="creative",title="Criativo",desc="Construa e experimente sem limite de recursos."},
 }
 local function form(d)
     local esc=core.formspec_escape
@@ -29,14 +28,15 @@ local function form(d)
         f[#f+1]="button[0.75,"..y..";4.2,0.72;"..button..";"..esc(title).."]"
         f[#f+1]="label[5.2,"..(y+0.36)..";"..esc(m.desc).."]"
     end
-    f[#f+1]="box[0.65,7.1;12.5,0.035;#435364]"
+    f[#f+1]="box[0.65,6.25;12.5,0.035;#435364]"
+    f[#f+1]="checkbox[0.65,6.65;creative;Criativo - recursos ilimitados;"..tostring(d.creative).."]"
     f[#f+1]="checkbox[0.65,7.48;hardcore;Hardcore - morte permanente;"..tostring(d.hardcore).."]"
     f[#f+1]="button[9.0,7.2;4.15,0.68;advanced;"..(d.advanced and "Ocultar opções" or "Opções avançadas").."]"
     if d.advanced then
         f[#f+1]="field[0.65,8.35;12.5,0.67;seed;Semente (vazio = aleatória);"..esc(d.seed).."]field_close_on_enter[seed;false]"
     end
     f[#f+1]="box[0.65,8.93;12.5,0.63;#39402F]"
-    f[#f+1]="label[0.9,9.25;"..esc("Modo selecionado: "..modes[d.mode].title..(d.hardcore and " | Hardcore ativado" or " | Hardcore desativado")).."]"
+    f[#f+1]="label[0.9,9.25;"..esc("Modo selecionado: "..modes[d.mode].title..(d.creative and " | Criativo" or "")..(d.hardcore and " | Hardcore ativado" or " | Hardcore desativado")).."]"
     if d.error then f[#f+1]="label[0.65,9.74;"..esc(d.error).."]" end
     f[#f+1]="button[0.65,10.02;4.0,0.65;cancel;Voltar]"
     f[#f+1]="style[create;bgcolor=#A76D17;font=bold]button[6.15,10.02;7.0,0.65;create;"..esc("Criar: "..modes[d.mode].title).."]"
@@ -46,13 +46,14 @@ local function buttons(this,fields)
     local d=this.data
     d.name=fields.worldname or d.name
     d.seed=fields.seed or d.seed
+    if fields.creative then d.creative=fields.creative=="true" end
     if fields.hardcore then d.hardcore=fields.hardcore=="true" end
     for i in ipairs(modes) do
         if fields["pick_"..i] then d.mode=i; d.error=nil; return true end
     end
     if fields.advanced then d.advanced=not d.advanced; return true end
     if fields.cancel then this:delete(); return true end
-    if not fields.create then return fields.hardcore~=nil end
+    if not fields.create then return fields.hardcore~=nil or fields.creative~=nil end
     local name=d.name:match("^%s*(.-)%s*$")
     if name=="" then name="Mundo "..tostring(os.time()) end
     if menudata.worldlist:uid_exists_raw(name) then d.error="Já existe um mundo com esse nome."; return true end
@@ -68,9 +69,11 @@ local function buttons(this,fields)
     local conf=Settings(world.path..DIR_DELIM.."project_world.conf")
     conf:set("mode",modes[d.mode].id)
     conf:set_bool("hardcore",d.hardcore)
+    conf:set_bool("creative",d.creative)
+    conf:set("generation_version","2")
     local mt=Settings(world.path..DIR_DELIM.."world.mt")
-    mt:set_bool("creative_mode",modes[d.mode].id=="creative")
-    mt:set_bool("enable_damage",modes[d.mode].id~="creative" or d.hardcore)
+    mt:set_bool("creative_mode",d.creative)
+    mt:set_bool("enable_damage",not d.creative or d.hardcore)
     if not mt:write() or not conf:write() then
         d.error="Falha ao gravar as regras do mundo. Verifique permissões."
         return true
@@ -87,6 +90,6 @@ function create_create_world_dlg()
     -- Packaged game is the default even if menu_last_game has not been set.
     if not pkgmgr.find_by_gameid("voxelibre") then return original() end
     local dlg=dialog_create("sp_create_world",form,buttons,nil)
-    dlg.data={name="Meu mundo",seed="",mode=1,hardcore=false,advanced=false}
+    dlg.data={name="Meu mundo",seed="",mode=1,hardcore=false,creative=false,advanced=false}
     return dlg
 end

@@ -7,7 +7,7 @@ function dialog_create(name,form,buttons)
 end
 dofile("client/menu/dlg_project_world.lua")
 local d=create_create_world_dlg()
-local names={"Sobrevivência","Ilha Solitária","Bloco Único","BioTec","Criativo"}
+local names={"Sobrevivência","Ilha Solitária","Bloco Único","BioTec"}
 for i,name in ipairs(names) do
     assert(d.buttons(d,{["pick_"..i]=true,worldname="Teste"}))
     local s=d.form(d.data)
@@ -19,10 +19,11 @@ for i,name in ipairs(names) do
         assert(s:find(marker,1,true),marker)
     end
 end
+assert(d.buttons(d,{creative="true"}))
 assert(d.buttons(d,{hardcore="true"}))
-assert(d.form(d.data):find("Criativo | Hardcore ativado",1,true))
+assert(d.form(d.data):find("BioTec | Criativo | Hardcore ativado",1,true))
 assert(d.buttons(d,{advanced=true}))
 assert(d.form(d.data):find("Semente",1,true))
 assert(d.buttons(d,{advanced=true,seed="42"}))
-assert(d.data.seed=="42" and d.data.mode==5)
-print("World menu: all five modes, explicit selection, hardcore and seed preserved")
+assert(d.data.seed=="42" and d.data.mode==4 and d.data.creative)
+print("World menu: all four world types, explicit selection, hardcore and seed preserved")

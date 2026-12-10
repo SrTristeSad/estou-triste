@@ -4,7 +4,9 @@ local labels={survival="Sobrevivência",solitary="Ilha Solitária",oneblock="Blo
 local function settings_for(world)
     local conf=Settings(world.path..DIR_DELIM.."project_world.conf")
     local mode=conf:get("mode")
-    return mode,conf:get_bool("hardcore",false)
+    local creative=conf:get_bool("creative",mode=="creative")
+    if mode=="creative" then mode="survival" end
+    return mode,conf:get_bool("hardcore",false),creative
 end
 local function current()
     local list=menudata.worldlist:get_list()
@@ -30,8 +32,8 @@ local function formspec()
     local esc=core.formspec_escape
     local rows={}
     for i,w in ipairs(list) do
-        local mode,hard=settings_for(w)
-        rows[#rows+1]=esc((i==index and "[X] " or "[ ] ")..w.name.."  |  "..(labels[mode] or "Mundo antigo")..(hard and " • Hardcore" or ""))
+        local mode,hard,creative=settings_for(w)
+        rows[#rows+1]=esc((i==index and "[X] " or "[ ] ")..w.name.."  |  "..(labels[mode] or "Mundo antigo")..(creative and " • Criativo" or "")..(hard and " • Hardcore" or ""))
     end
     local f={
         "box[0.2,0.2;15.6,8.6;#101820F5]",
@@ -49,11 +51,12 @@ local function formspec()
         "button[0.7,7.75;3.4,0.78;project_world_back;Voltar]",
     }
     if world then
-        local mode,hard=settings_for(world)
+        local mode,hard,creative=settings_for(world)
         f[#f+1]="textlist[0.9,2.15;9.0,4.8;project_world_list;"..table.concat(rows,",")..";"..index..";false]"
         f[#f+1]="textarea[10.7,2.7;4.25,1.35;;;"..esc(world.name).."]"
         f[#f+1]="label[10.7,4.15;"..esc(labels[mode] or "Mundo antigo").."]"
-        f[#f+1]="label[10.7,4.78;"..(hard and "Hardcore: ativado" or "Hardcore: desativado").."]"
+        f[#f+1]="label[10.7,4.5;"..(creative and "Criativo: ativado" or "Criativo: desativado").."]"
+        f[#f+1]="label[10.7,5.05;"..(hard and "Hardcore: ativado" or "Hardcore: desativado").."]"
         f[#f+1]="style[project_world_play;bgcolor=#A76D17;font=bold]button[10.7,5.75;4.25,0.95;project_world_play;Jogar]"
         f[#f+1]="style[project_world_delete;bgcolor=#553238]button[12.0,7.75;3.3,0.78;project_world_delete;Excluir mundo]"
     else
@@ -79,10 +82,10 @@ local function buttons(parent,fields)
     if raw<1 then return false end
     if fields.project_world_delete then return open(parent,create_delete_world_dlg(world.name,raw)) end
     if fields.project_world_play or double then
-        local mode,hard=settings_for(world)
+        local mode,hard,creative=settings_for(world)
         if labels[mode] then
-            core.settings:set_bool("creative_mode",mode=="creative")
-            core.settings:set_bool("enable_damage",mode~="creative" or hard)
+            core.settings:set_bool("creative_mode",creative)
+            core.settings:set_bool("enable_damage",not creative or hard)
         else
             menu_worldmt_legacy(index)
         end

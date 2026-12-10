@@ -7,14 +7,19 @@ if not mode then return end -- do not alter existing legacy worlds
 local valid={survival=true,solitary=true,oneblock=true,biotec=true,creative=true}
 assert(valid[mode],"Unknown project world mode")
 assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use singlenode")
-local G=dofile(path.."/geometry.lua")
+local creative=config:get_bool("creative",mode=="creative")
+if mode=="creative" then mode="survival" end
+local modern=config:get("generation_version")=="2"
+local G=dofile(path..(modern and "/geometry.lua" or "/geometry_legacy.lua"))
+local fragments=dofile(path.."/fragments.lua")
 local regional=dofile(path.."/regional.lua")
 local altitude=dofile(path.."/altitude.lua")
 local seed=tostring(c.get_mapgen_setting("seed"))
 local storage=c.get_mod_storage()
 local hardcore=config:get_bool("hardcore",false)
-project_world={mode=mode,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
+project_world={mode=mode,creative=creative,hardcore=hardcore,domestication=mode~="biotec",hostile_life=mode=="biotec"}
 assert(loadfile(path.."/atmosphere.lua"))(altitude)
+dofile(path.."/population.lua")
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
@@ -81,10 +86,12 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
             for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do
                 local bottom,top=regional.column(G,a,x,z)
+                if modern then bottom,top=fragments.column(G,a,x,z,bottom,top) end
                 if bottom then
                     for y=math.max(lo.y,bottom),math.min(hi.y,top) do
                         local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
                         material=regional.material(seed,a,x,y,z,top,material)
+                        if modern then material=fragments.material(seed,a,x,y,z,top,material) end
                         local profile
                         if y<top-3 and regional.mineral_host(a,material) then
                             profile=geology.vein(seed,a,x,y,z)
@@ -99,7 +106,8 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
             end
         end
         regional.decorate(seed,G,a,set)
-        if a.starter then
+        if modern then fragments.decorate(seed,G,a,set,mode) end
+        if a.starter and not modern then
             -- Two isolated renewable-fluid sources; no automatic ore creation.
             for _,pool in ipairs({{x=-7,z=-4,node="mcl_core:water_source"},{x=-7,z=4,node="mcl_core:lava_source"}}) do
                 for dx=-1,1 do for dz=-1,1 do
@@ -125,7 +133,7 @@ c.register_on_newplayer(function(player)
     player:set_pos(G.spawn)
 end)
 c.register_on_joinplayer(function(player)
-    local desired=mode=="creative" and "creative" or "survival"
+    local desired=creative and "creative" or "survival"
     if mcl_gamemode.get_gamemode(player)~=desired then mcl_gamemode.set_gamemode(player,desired) end
 end)
 -- Hardcore state persists per player. Creative damage semantics still require testing.
@@ -146,6 +154,6 @@ c.register_globalstep(function(dt)
     if elapsed<0.5 then return end
     elapsed=0
     for _,p in ipairs(c.get_connected_players()) do
-        if p:get_pos().y < -25 and (mode~="creative" or hardcore) then p:set_hp(0,{type="set_hp"}) end
+        if p:get_pos().y < -25 and (not creative or hardcore) then p:set_hp(0,{type="set_hp"}) end
     end
 end)
