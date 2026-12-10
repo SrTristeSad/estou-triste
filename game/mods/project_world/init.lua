@@ -25,6 +25,7 @@ project_world={mode=mode,creative=creative,hardcore=hardcore,domestication=mode~
 assert(loadfile(path.."/atmosphere.lua"))(altitude)
 assert(loadfile(path.."/infernal_water.lua"))(altitude)
 dofile(path.."/population.lua")
+if biomes then assert(loadfile(path.."/fauna.lua"))(G,biomes,seed,storage,dofile(path.."/fauna_rules.lua")) end
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 assert(loadfile(path.."/spirit_wolf.lua"))(altitude,storage,dofile(path.."/spirit_wolf_rules.lua"))
 local geology=dofile(path.."/geology.lua")
