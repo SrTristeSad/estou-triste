@@ -54,6 +54,18 @@ def menu(runtime):
         text = replace_once(text, old_guard, new_guard)
     write(path, text)
     shutil.copy2(ROOT / "client/menu/tab_project_worlds.lua", path.parent)
+    # Shared theme, including native secondary dialogs and tabs.
+    text = path.read_text(encoding="utf-8")
+    theme_anchor = 'dofile(menupath .. DIR_DELIM .. "game_theme.lua")'
+    theme_load = 'dofile(menupath .. DIR_DELIM .. "project_menu_theme.lua")'
+    if theme_load not in text:
+        text = replace_once(text, theme_anchor, theme_anchor + "\n" + theme_load)
+    install_anchor = 'ui.set_default("maintab")'
+    install_call = 'project_menu_install(tv_main)'
+    if install_call not in text:
+        text = replace_once(text, install_anchor, install_call + "\n\t" + install_anchor)
+    write(path, text)
+    shutil.copy2(ROOT / "client/menu/project_menu_theme.lua", path.parent)
     bg = ROOT / "client/menu/project_background.png"
     if bg.is_file():
         shutil.copy2(bg, path.parent)

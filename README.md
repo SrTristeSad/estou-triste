@@ -106,3 +106,7 @@ Novos mundos têm apenas Inferno (Y≈36), Habitável (Y≈320, com ilhas nevada
 ## Tela de mundos
 
 A aba local do menu foi substituída por uma interface dedicada de mundos salvos com modo, Hardcore, seleção, Jogar, Novo mundo, Voltar e Exclusão com confirmação nativa. Não há seleção de jogo, mods, modo criativo global, hospedagem ou opções de dano nesta tela. Os modos e Hardcore são definidos na criação e lidos do project_world.conf; mundos legados permanecem acessíveis. O menu inicial e a tela de mundos usam layout próprio, sem cabeçalho ou rodapé VoxeLibre. Validação gráfica pendente.
+
+## Identidade dos menus
+
+Tema comum do cliente em `client/menu/project_menu_theme.lua`: início, mundos e criação mantêm layouts dedicados; multijogador, complementos e créditos recebem cabeçalho e retorno ao início, preservando os controles internos nativos. Configurações e diálogos secundários recebem a paleta comum sem reescrever suas funções. Pausa C++ mantém o layout compacto existente. Inventário, crafting e interfaces dos mods durante a partida não são redesenhados nesta fase. Validação gráfica pendente.

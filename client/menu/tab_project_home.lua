@@ -59,6 +59,7 @@ return {
             -- scenery until an original background image is supplied.
             local custom = core.get_mainmenu_path() .. DIR_DELIM .. "project_background.png"
             local game = pkgmgr.find_by_gameid("voxelibre")
+            for _,id in ipairs({"header","footer","overlay"}) do mm_game_theme.clear_single(id) end
             local found = core.set_background("background", custom)
             if not found and game then
                 found = mm_game_theme.set_game_single("background", game)

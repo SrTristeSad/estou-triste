@@ -9,7 +9,7 @@ end
 local function current()
     local list=menudata.worldlist:get_list()
     local raw=tonumber(core.settings:get("mainmenu_last_selected_world"))
-    local index=menudata.worldlist:get_current_index(raw)
+    local index=menudata.worldlist:get_current_index(raw) or 0
     if index<1 or index>#list then index=#list>0 and 1 or 0 end
     return list,index,list[index]
 end
@@ -29,9 +29,9 @@ local function formspec()
     local list,index,world=current()
     local esc=core.formspec_escape
     local rows={}
-    for _,w in ipairs(list) do
+    for i,w in ipairs(list) do
         local mode,hard=settings_for(w)
-        rows[#rows+1]=esc(w.name.."  |  "..(labels[mode] or "Mundo antigo")..(hard and " • Hardcore" or ""))
+        rows[#rows+1]=esc((i==index and "[X] " or "[ ] ")..w.name.."  |  "..(labels[mode] or "Mundo antigo")..(hard and " • Hardcore" or ""))
     end
     local f={
         "box[0.2,0.2;15.6,8.6;#101820F5]",
