@@ -64,7 +64,10 @@ local food={
  interrupt=function(e)e.interrupts=(e.interrupts or 0)+1 end,
  work=function(e)e.work_calls=(e.work_calls or 0)+1;return true end
 }
-local S={profile=function()return{role="resident",variant=1,temper=2}end,interact=function()end}
+local S={profile=function()return{role="resident",variant=1,temper=2}end,
+ interact=function(p,e)e.customer=p end,
+ interactor=function(e)return e.customer end,
+ cancel=function(e)e.customer=nil end}
 assert(loadfile("game/mods/project_world/spiritual_fox.lua"))(
  {infernal=function(y)return y>=-24 and y<=120 end},R,
  {get_int=function(_,k)return stored[k] or 0 end,set_int=function(_,k,v)stored[k]=v end},S,food)
@@ -108,3 +111,22 @@ assert(attacker.punches==1 and innocent.punches==0)
 visible=false;step(guard,1.5)
 assert(attacker.punches==1 and innocent.punches==0)
 print("Spiritual fox AI callbacks: direct sight, alarm, guard attack cooldown, work recovery and revenge target passed")
+
+-- Nearby players must not freeze agricultural work; only deliberate
+-- interaction pauses it. A direct visual threat cancels the interaction.
+visible=true
+local merchant=fox("merchant",0)
+local customer=object(pos(1,35.5,0),true,"customer")
+players={customer}
+step(merchant,.25);assert(merchant.work_calls==1 and not merchant.interrupts)
+def.on_rightclick(merchant,customer)
+step(merchant,.25);assert(merchant.work_calls==1 and merchant.interrupts==1)
+merchant.customer=nil
+step(merchant,.25);assert(merchant.work_calls==2)
+def.on_rightclick(merchant,customer)
+ghost.p=pos(2,35.5,0);ghost.hp=24
+step(merchant,.25)
+assert(merchant.form=="fox" and merchant.customer==nil and merchant.work_calls==2)
+ghost.p=nil
+step(merchant,5);assert(merchant.work_calls==3 and merchant.carried_food==2)
+print("Spiritual fox: nearby customers, deliberate conversation and danger interruption passed")

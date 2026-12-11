@@ -254,6 +254,7 @@ local function step(self,dt)
             end
         end
         if self.role=="guard" then
+            S.cancel(self)
             -- A confirmed sighting supersedes an older reported location.
             self.ghost_warning=nil
             if self.form=="human" and gd<=2 and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then
@@ -265,13 +266,14 @@ local function step(self,dt)
             return
         elseif gd<=6 and self.role~="violent" then
             self.ghost_memory=vector.new(q);self.ghost_memory_time=R.fear_time(self.role,hostile,self.ghost_memory_time,0,gd)
+            S.cancel(self)
             if Food then Food.interrupt(self) end
             set_form(self,"fox");flee(self,p,q,dt);return
         end
     end
     -- Guards investigate a reported position, but attack only a visible ghost.
     if not hostile and self.role=="guard" and warning then
-        if R.distance(p,warning.pos)>2 then move(self,p,warning.pos,2.4,dt);return end
+        if R.distance(p,warning.pos)>2 then S.cancel(self);move(self,p,warning.pos,2.4,dt);return end
         self.ghost_warning=nil
     end
     -- Flee only after personally seeing a ghost. Memory can extend an
@@ -295,9 +297,13 @@ local function step(self,dt)
         local q=target:get_pos()
         if Food then Food.interrupt(self) end
         flee(self,p,q,dt);return
-    elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
-        if Food then Food.interrupt(self) end
-        stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
+    end
+    if not hostile and (self.role=="merchant" or self.role=="quest") then
+        local customer=S.interactor(self)
+        if customer then
+            if Food then Food.interrupt(self) end
+            stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,customer:get_pos())));return
+        end
     end
     if self.escape_goal or self.escape_threat then
         -- Never reuse an escape route as a subsequent farm/patrol route.
@@ -367,10 +373,12 @@ c.register_entity(name,{
     get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock,carried_food=self.carried_food,missed_meals=self.missed_meals}) end,
     on_step=step,
     on_deactivate=function(self,removal)
+        S.cancel(self)
         if Food then Food.detach(self,removal==true) end
         if self.sword then self.sword:remove();self.sword=nil end
     end,
     on_death=function(self)
+        S.cancel(self)
         if Food then Food.detach(self,true) end
         if self.sword then self.sword:remove();self.sword=nil end
         local p=self.object:get_pos()
@@ -382,6 +390,7 @@ c.register_entity(name,{
         -- A ghost hit must not bypass the direct-visual flight rule.
         if not p or not p:is_player() then return end
         self.threat=10;self.attacker=p:get_player_name()
+        S.cancel(self)
         if Food then Food.interrupt(self) end
         if self.role~="guard" then set_form(self,"fox") end
     end,

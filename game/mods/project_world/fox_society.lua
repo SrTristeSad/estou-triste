@@ -48,13 +48,40 @@ function S.profile(id,slot)
     return {role=role,variant=(slot and slot>=1 and slot<=4) and slot or h%4+1,temper=h%3+1}
 end
 local sessions={}
+local session_timeout=30000000 -- 30 seconds without an actual menu action
 local F=c.formspec_escape
 local function eligible(p,e)
-    if not p or not e or not e.object or project_world.mode=="biotec" then return false end
+    if not p or not e or not e.object or project_world.mode=="biotec"
+        or e.role=="violent" or (e.ghost_memory_time or 0)>0 or e.object:get_hp()<=0 then return false end
     local q=e.object:get_pos();local pos=p:get_pos()
     return q and pos and p:get_hp()>0 and e.form=="human" and vector.distance(pos,q)<=5
         and c.line_of_sight(vector.offset(pos,0,1,0),vector.offset(q,0,1,0))
         and (e.threat or 0)<=0
+end
+-- Only a real, unexpired conversation can pause a villager's routine.
+-- A standing player does not reserve an NPC indefinitely.
+function S.interactor(e)
+    local best,best_dist,best_name
+    local now=c.get_us_time()
+    for name,s in pairs(sessions) do
+        if s.expires<=now then sessions[name]=nil
+        elseif s.object==e.object then
+            local p=c.get_player_by_name(name)
+            if not eligible(p,e) then sessions[name]=nil
+            else
+                local d=vector.distance(p:get_pos(),e.object:get_pos())
+                if not best_dist or d<best_dist or (d==best_dist and name<best_name) then
+                    best,best_dist,best_name=p,d,name
+                end
+            end
+        end
+    end
+    return best
+end
+function S.cancel(e)
+    for name,s in pairs(sessions) do
+        if s.object==e.object then sessions[name]=nil end
+    end
 end
 local function key(e) return "project_fox_quest:"..e.resident_id end
 local function stage(p,e) return p:get_meta():get_int(key(e))+1 end
@@ -77,7 +104,7 @@ local function show(p,e,status)
     if not eligible(p,e) then return end
     local role=e.role
     if role=="violent" then return end
-    sessions[p:get_player_name()]=e.object
+    sessions[p:get_player_name()]={object=e.object,expires=c.get_us_time()+session_timeout}
     local f={"formspec_version[6]size[11,6.5]bgcolor[#263039;true]",
         "label[.5,.5;"..F(e.resident_name.." - "..(S.labels[role] or "Morador")).."]"}
     if role=="merchant" then
@@ -104,8 +131,10 @@ end
 S.interact=show
 c.register_on_player_receive_fields(function(p,form,fields)
     if form~="project_world:fox_society" then return end
-    local name=p:get_player_name();local obj=sessions[name]
+    local name=p:get_player_name();local session=sessions[name]
     if fields.quit or fields.close then sessions[name]=nil;return true end
+    if not session or session.expires<=c.get_us_time() then sessions[name]=nil;return true end
+    local obj=session.object
     local e=obj and obj:get_luaentity()
     if not eligible(p,e) then sessions[name]=nil;return true end
     local offer

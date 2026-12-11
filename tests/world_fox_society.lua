@@ -1,10 +1,13 @@
 -- Exercise the real society callbacks against a mock inventory and player.
 local defs,handlers={},{}
+local now=0
+local visible=true
 core={register_craftitem=function(n,d)defs[n]=d end,register_node=function(n,d)defs[n]=d end,
  register_tool=function(n,d)defs[n]=d end,override_item=function(n,d)assert(defs[n]);for k,v in pairs(d)do defs[n][k]=v end end,
  item_eat=function()return function()end end,formspec_escape=function(s)return s end,
  register_on_player_receive_fields=function(f)handlers.receive=f end,register_on_leaveplayer=function(f)handlers.leave=f end,
- show_formspec=function(_,_,s)handlers.form=s end,line_of_sight=function()return true end}
+ show_formspec=function(_,_,s)handlers.form=s end,line_of_sight=function()return visible end,
+ get_us_time=function()return now end}
 mcl_armor={elements={head={name="helmet"},torso={name="chestplate"},legs={name="leggings"},feet={name="boots"}},
  register_set=function(d)for _,e in pairs(mcl_armor.elements)do defs["project_world:"..e.name.."_"..d.name]={}end end}
 vector={offset=function(p,x,y,z)return{x=p.x+x,y=p.y+y,z=p.z+z}end,
@@ -32,7 +35,8 @@ local p={get_player_name=function()return"Tester"end,get_hp=function()return 20 
  get_pos=function()return{x=0,y=1,z=0}end,get_inventory=function()return inv end,
  get_meta=function()return{get_int=function(_,k)return meta[k] or 0 end,set_int=function(_,k,v)meta[k]=v end}end}
 local e={role="merchant",resident_name="Aki",resident_id="fox:1",form="human",threat=0}
-e.object={get_pos=function()return{x=1,y=1,z=0}end,get_luaentity=function()return e end}
+e.object={get_pos=function()return{x=1,y=1,z=0}end,get_luaentity=function()return e end,get_hp=function()return 24 end}
+core.get_player_by_name=function(name)if name=="Tester" then return p end end
 S.interact(p,e);assert(handlers.form:find("Comerciante",1,true))
 handlers.receive(p,"project_world:fox_society",{buy_1=true})
 assert(stock[money]==29 and stock["project_world:spirit_fruit"]==3)
@@ -47,6 +51,23 @@ handlers.receive(p,"project_world:fox_society",{deliver=true});assert(stock[mone
 e.role="resident";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
 e.role="merchant";project_world.mode="biotec";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
 print("Fox society: distinct professions and looks, trade, rollback, persistent one-time quest rewards, BioTec restriction passed")
+
+project_world.mode="survival"
+assert(not S.interactor(e)) -- no active session after invalid mode
+S.interact(p,e);assert(S.interactor(e)==p)
+now=29000000;assert(S.interactor(e)==p)
+handlers.receive(p,"project_world:fox_society",{buy_1=true})
+assert(stock[money]==10)
+now=31000000;assert(S.interactor(e)==p) -- real transaction renewed timeout
+now=59000000;assert(not S.interactor(e))
+handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==10)
+S.interact(p,e);handlers.receive(p,"project_world:fox_society",{close=true});assert(not S.interactor(e))
+S.interact(p,e);visible=false;assert(not S.interactor(e))
+visible=true;S.interact(p,e);S.cancel(e)
+handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==10)
+S.interact(p,e);e.ghost_memory_time=5;assert(not S.interactor(e))
+e.ghost_memory_time=0;S.interact(p,e);handlers.leave(p);assert(not S.interactor(e))
+print("Fox society: real interaction, inactivity timeout, cancellation, visibility and disconnection passed")
 
 local R=dofile("game/mods/project_world/spirit_food_rules.lua")
 local a={resident_id="fox:-10:37:-10",home={x=-10,y=37,z=-10},variant=1}
