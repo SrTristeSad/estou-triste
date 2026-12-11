@@ -1,0 +1,18 @@
+local R=dofile("game/mods/project_world/weeping_ghost_rules.lua")
+local pos={x=0,y=1,z=0}
+local function p(x,look,attackable)
+    return {eye={x=x,y=1,z=0},look={x=look,y=0,z=0},alive=true,attackable=attackable}
+end
+local visible=function()return true end
+local wall=function()return false end
+assert(R.decide(pos,pos,{p(10,-1,true)},visible)=="freeze")
+assert(R.decide(pos,pos,{p(10,1,true)},visible)=="chase")
+assert(R.decide(pos,pos,{p(10,-1,true)},wall)=="chase")
+assert(R.decide(pos,pos,{p(10,1,true),p(-8,1,false)},visible)=="freeze")
+assert(R.decide(pos,pos,{p(1,1,true)},visible)=="attack")
+assert(R.decide(pos,pos,{p(1,1,true)},wall)=="chase")
+assert(R.decide(pos,pos,{p(10,1,false)},visible)=="idle")
+assert(R.decide(pos,{x=5,y=1,z=0},{},visible)=="return")
+assert(R.decide(pos,pos,{p(33,-1,true)},visible)=="idle")
+assert(not R.sees({x=0,y=1,z=8},{x=1,y=0,z=0},pos,visible))
+print("Weeping ghost: observation, multiple players, occlusion, pursuit, attack, creative observer and return passed")

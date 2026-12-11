@@ -20,7 +20,7 @@ for _,region in ipairs(order) do
         d.fear_height=4
         d.group_attack=false
         d.can_spawn=function(p)
-            return p and R.region(A,p)==region and R.allowed(project_world.mode,region)
+            return region~="infernal" and p and R.region(A,p)==region and R.allowed(project_world.mode,region)
         end
         if region=="cave" then
             d.visual_size={x=1.15,y=1.15}
@@ -100,7 +100,7 @@ c.register_globalstep(function(dt)
     for _,p in ipairs(players) do
         local region=R.region(A,p)
         local s=region and R.species[region]
-        if s and R.allowed(project_world.mode,region) and c.registered_entities[s.id] then
+        if s and region~="infernal" and R.allowed(project_world.mode,region) and c.registered_entities[s.id] then
             local count,total=0,0
             for _,obj in ipairs(c.get_objects_inside_radius(p,36)) do
                 local e=obj:get_luaentity()

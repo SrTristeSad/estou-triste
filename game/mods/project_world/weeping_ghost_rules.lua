@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+local R={range=32,cone=.66,speed=4.2,reach=1.7,damage=4,health=24,cap=2,leash=38}
+function R.distance(a,b)
+    local x,y,z=b.x-a.x,b.y-a.y,b.z-a.z
+    return math.sqrt(x*x+y*y+z*z)
+end
+function R.direction(a,b)
+    local d=R.distance(a,b)
+    if d<.0001 then return {x=0,y=0,z=0} end
+    return {x=(b.x-a.x)/d,y=(b.y-a.y)/d,z=(b.z-a.z)/d}
+end
+function R.sees(eye,look,target,visible)
+    local d=R.distance(eye,target)
+    if d>R.range then return false end
+    if d<.15 then return visible(eye,target) end
+    local v=R.direction(eye,target)
+    if v.x*look.x+v.y*look.y+v.z*look.z<R.cone then return false end
+    return visible(eye,target)
+end
+function R.decide(pos,home,players,visible)
+    local target,best=nil,R.range
+    local watched=false
+    for _,p in ipairs(players) do
+        if p.alive then
+            if R.sees(p.eye,p.look,pos,visible) then watched=true end
+            local d=R.distance(pos,p.eye)
+            if p.attackable and d<best and R.distance(home,p.eye)<=R.leash then
+                target=p;best=d
+            end
+        end
+    end
+    if watched then return "freeze" end
+    if target then
+        if best<=R.reach and visible(pos,target.eye) then return "attack",target end
+        return "chase",target
+    end
+    if R.distance(pos,home)>1 then return "return" end
+    return "idle"
+end
+return R
