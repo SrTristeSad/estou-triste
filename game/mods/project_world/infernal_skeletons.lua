@@ -15,6 +15,9 @@ sword.arrow=nil
 sword.shoot_arrow=nil
 sword.shooter_avoid_enemy=false
 sword.strafes=false
+-- Native pathfinder: do not deliberately walk off steep floating-island edges.
+sword.fear_height=1
+sword.group_attack=true
 sword.damage=4
 sword.reach=2
 -- The archer mesh has a bow-shaped wield slot. The native wither mesh
@@ -56,6 +59,8 @@ mcl_mobs.register_mob(warrior,sword)
 -- Limit the existing native archer spawn (including the normal spawn engine).
 local native=assert(c.registered_entities[archer])
 native.can_spawn=in_world
+native.fear_height=1
+native.group_attack=true
 native.on_spawn=function() return true end
 native.ignited_by_sunlight=false
 native.sunlight_damage=0

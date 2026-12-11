@@ -24,7 +24,7 @@ local function stand(x,y,z,actor)
     local floor={x=x,y=y,z=z}
     local n=c.get_node_or_nil(floor)
     local d=n and c.registered_nodes[n.name]
-    if not d or not d.walkable or (d.liquidtype and d.liquidtype~="none") or n.name=="mcl_nether:magma" then return end
+    if not d or not d.walkable or (d.liquidtype and d.liquidtype~="none") or (d.damage_per_second or 0)>0 or n.name=="mcl_nether:magma" then return end
     local p={x=x,y=y+1,z=z}
     if open(p) and open(vector.offset(p,0,1,0)) and not c.is_protected(p,actor or "") then return p end
 end
@@ -97,34 +97,36 @@ local function step(self,dt)
     if self.object:get_hp()<R.max_hp or p.y< -25 then disperse(self);return end
     self.clock=self.clock+dt;self.attack=self.attack+dt
     if self.clock<.25 then return end
-    self.clock=0
+    local elapsed=self.clock;self.clock=0
     local player=self.owner~="" and c.get_player_by_name(self.owner)
     local target
-    if self.stay then self.object:set_velocity(zero);animate(self,"sit");return end
+    if self.stay then self.route=nil;self.route_goal=nil;self.object:set_velocity(zero);animate(self,"sit");return end
     if player and player:get_hp()>0 then
         local q=player:get_pos()
         if q and vector.distance(p,q)>14 then
             local dest=near(q,self.owner,4,false)
-            if dest then self.object:set_pos(dest);self.object:set_velocity(zero);particles(dest);return end
+            if dest then self.route=nil;self.route_goal=nil;self.object:set_pos(dest);self.object:set_velocity(zero);particles(dest);return end
         end
-        if q and vector.distance(p,q)>2 then target=q end
+        if q and vector.distance(p,q)>2 then target=near(q,self.owner,2,false) end
     elseif self.owner~="" then
         self.object:set_velocity(zero);animate(self,"sit");return
     elseif project_world.mode=="biotec" then
         local distance=12
+        local victim
         for _,other in ipairs(c.get_connected_players()) do
             local q=other:get_pos()
             if q and other:get_hp()>0 and not c.is_creative_enabled(other:get_player_name()) then
                 local d=vector.distance(p,q)
-                if d<distance and c.line_of_sight(p,q) then target=q;distance=d
-                    if d<1.8 and self.attack>=2 and not c.is_protected(q,"") then
-                        other:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,q));self.attack=0
-                    end
+                if d<distance and not c.is_protected(q,"") and c.line_of_sight(p,q) then
+                    target=q;distance=d;victim=other
                 end
             end
         end
+        if victim and distance<1.8 and self.attack>=2 then
+            victim:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,target));self.attack=0
+        end
     else
-        self.wander=self.wander+.25
+        self.wander=self.wander+elapsed
         if self.wander>=5 then
             self.wander=0
             self.destination=near(vector.offset(self.home,math.random(-5,5),0,math.random(-5,5)),"",1,true)
@@ -132,14 +134,29 @@ local function step(self,dt)
         target=self.destination
     end
     if target and vector.distance(p,target)>1 then
-        local dir=vector.direction(p,{x=target.x,y=p.y,z=target.z})
-        local nextp=vector.add(p,vector.multiply(dir,.9))
-        local dest=near(nextp,self.owner,0,self.owner=="")
-        if dest and math.abs(dest.y-p.y)<=1.1 and c.line_of_sight(vector.offset(p,0,.4,0),vector.offset(dest,0,.4,0)) then
-            local move=vector.direction(p,dest)
-            self.object:set_velocity(vector.multiply(move,2.6))
-            self.object:set_yaw(math.atan2(move.x,move.z));animate(self,"walk");return
-        end
+        local from=vector.round(p)
+        local goal=near(target,self.owner,1,self.owner=="")
+        self.route_clock=(self.route_clock or 0)-elapsed
+        if goal then
+            if self.route_clock<=0 or not self.route_goal or vector.distance(goal,self.route_goal)>1.5 then
+                self.route_clock=1.25;self.route_goal=goal
+                self.route=c.find_path(from,goal,20,1,1,"A*_noprefetch")
+                self.route_index=2
+            end
+            local dest=self.route and self.route[self.route_index]
+            -- Advance only after reaching the waypoint, including its height.
+            while dest and vector.distance(p,dest)<.25 do
+                self.route_index=self.route_index+1;dest=self.route[self.route_index]
+            end
+            if dest and (self.owner~="" or A.infernal(dest.y)) and
+                stand(dest.x,dest.y-1,dest.z,self.owner) and math.abs(dest.y-p.y)<=1.2 then
+                local move=vector.direction(p,dest)
+                local speed=math.min(2.6,vector.distance(p,dest)/.30)
+                self.object:set_velocity(vector.multiply(move,speed))
+                if math.abs(move.x)+math.abs(move.z)>.01 then self.object:set_yaw(math.atan2(move.x,move.z)) end
+                animate(self,"walk");return
+            end
+        else self.route=nil;self.route_goal=nil end
     end
     self.object:set_velocity(zero);animate(self,"stand")
 end

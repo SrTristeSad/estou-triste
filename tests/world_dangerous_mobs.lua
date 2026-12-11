@@ -47,3 +47,6 @@ assert(defs[R.species.cave.id].can_spawn(p))
 assert(not defs[R.species.cosmic.id].can_spawn(p))
 step(10)
 print("Regional enemies: three native variants, altitude, safe cave roof, protection, no void spawns, eggs and base isolation passed")
+
+assert(defs[R.species.infernal.id].fear_height==1)
+assert(not defs[R.species.infernal.id].can_spawn({x=0,y=36,z=0}))

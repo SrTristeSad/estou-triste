@@ -16,3 +16,18 @@ assert(R.decide(pos,{x=5,y=1,z=0},{},visible)=="return")
 assert(R.decide(pos,pos,{p(33,-1,true)},visible)=="idle")
 assert(not R.sees({x=0,y=1,z=8},{x=1,y=0,z=0},pos,visible))
 print("Weeping ghost: observation, multiple players, occlusion, pursuit, attack, creative observer and return passed")
+
+-- Target hysteresis never overrides observation or attackability.
+local a,b={},{}
+local first,second=p(10,1,true),p(8,1,true)
+first.player=a;second.player=b
+local action,target=R.decide(pos,pos,{first,second},visible,a)
+assert(action=="chase" and target==first)
+second.eye.x=5
+local _,closer=R.decide(pos,pos,{first,second},visible,a)
+assert(closer==second)
+first.attackable=false
+local _,eligible=R.decide(pos,pos,{first,second},visible,a)
+assert(eligible==second)
+first.look.x=-1
+assert(R.decide(pos,pos,{first,second},visible,a)=="freeze")

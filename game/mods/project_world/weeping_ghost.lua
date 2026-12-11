@@ -63,7 +63,8 @@ local function step(self,dt)
         end
     end
     local center=vector.offset(p,0,.7,0)
-    local action,target=R.decide(center,vector.offset(self.home,0,.7,0),players,visible)
+    local action,target=R.decide(center,vector.offset(self.home,0,.7,0),players,visible,self.prey)
+    if target then self.prey=target.player elseif action~="freeze" then self.prey=nil end
     self.frozen=action=="freeze"
     if action=="freeze" or action=="idle" then stop(self);return end
     if action=="attack" then

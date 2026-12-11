@@ -44,7 +44,7 @@ end
 local function set_form(self,form)
     if self.form==form then return end
     self.form=form
-    self.route=nil
+    self.route=nil;self.route_clock=0
     local d=forms[form]
     self.object:set_properties({mesh=form=="human" and ("project_spirit_human_"..self.variant..".obj") or "project_spirit_fox_refined.obj",collisionbox=d.collisionbox,selectionbox=d.selectionbox,
         textures={"project_spirit_fox_variant_"..self.variant..".png"},nametag=form=="human" and self.resident_name or "",
@@ -81,18 +81,16 @@ local function move(self,p,target,speed,dt)
         goal=found or cell(self.home)
     end
     self.route_clock=(self.route_clock or 0)-dt
-    if not self.route or self.route_clock<=0 or not self.goal or R.distance(goal,self.goal)>1.5 then
+    if self.route_clock<=0 or not self.goal or R.distance(goal,self.goal)>1.5 then
         self.goal=goal;self.route_clock=1.2
         self.route=c.find_path(from,goal,18,1,1,"A*_noprefetch")
         self.route_index=2
     end
     local q=self.route and self.route[self.route_index]
     if q and R.distance(from,q)<=.1 then self.route_index=self.route_index+1;q=self.route[self.route_index] end
-    if not q then
-        -- Direct movement is allowed only across safe, level floor.
-        local d=vector.direction(p,goal)
-        q=cell(vector.offset(p,d.x*.75,0,d.z*.75))
-    end
+    -- A failed route is cached until the next planning interval. Never
+    -- shortcut an abyss or a wall just because the target is close.
+    if not q then stop(self);return end
     if not stand(q,self.form) or R.distance(self.home,q)>leash(self)+1 then stop(self);self.route=nil;return end
     local dx,dz=q.x-p.x,q.z-p.z
     local len=math.sqrt(dx*dx+dz*dz)
@@ -135,7 +133,7 @@ local function step(self,dt)
     if ghost and not hostile then
         local q=ghost:get_pos()
         if self.role=="guard" then
-            if self.form=="human" and gd<=2 and not c.is_protected(q,"") then
+            if self.form=="human" and gd<=2 and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then
                 stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,q)))
                 if self.attack<=0 then
                     ghost:punch(self.object,1,{full_punch_interval=.8,damage_groups={fleshy=8}},vector.direction(p,q));self.attack=1.1
@@ -178,7 +176,7 @@ local function step(self,dt)
             if stand(q,self.form) then self.dest=q;break end
         end
         self.dest=self.dest or self.home
-        self.route=nil
+        self.route=nil;self.route_clock=0
     end
     move(self,p,self.dest,self.role=="guard" and 2 or 1.45,dt)
 end

@@ -17,19 +17,23 @@ function R.sees(eye,look,target,visible)
     if v.x*look.x+v.y*look.y+v.z*look.z<R.cone then return false end
     return visible(eye,target)
 end
-function R.decide(pos,home,players,visible)
+function R.decide(pos,home,players,visible,previous)
     local target,best=nil,R.range
     local watched=false
+    local remembered,remembered_distance
     for _,p in ipairs(players) do
         if p.alive then
             if p.observer~=false and R.sees(p.eye,p.look,pos,visible) then watched=true end
             local d=R.distance(pos,p.eye)
-            if p.attackable and d<best and R.distance(home,p.eye)<=R.leash then
-                target=p;best=d
+            if p.attackable and d<R.range and R.distance(home,p.eye)<=R.leash then
+                if d<best then target=p;best=d end
+                if previous and p.player==previous then remembered=p;remembered_distance=d end
             end
         end
     end
     if watched then return "freeze" end
+    -- Prefer the current eligible prey unless another is meaningfully closer.
+    if remembered and remembered_distance<=best+3 then target=remembered;best=remembered_distance end
     if target then
         if best<=R.reach and visible(pos,target.eye) then return "attack",target end
         return "chase",target
