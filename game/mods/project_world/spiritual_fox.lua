@@ -163,9 +163,16 @@ end
 local function flee(self,p,threat,dt)
     self.escape_clock=(self.escape_clock or 0)-dt
     if self.escape_clock<=0 or not self.escape_threat or R.distance(threat,self.escape_threat)>2 then
-        self.escape_clock=1.5;self.escape_threat=vector.new(threat);self.escape_goal=nil
-        local choices={}
         local origin=cell(p)
+        -- A mid-jump escape must not discard its established landing route.
+        if not stand(origin,self.form) or not R.grounded(p,origin) then
+            if self.escape_goal then move(self,p,self.escape_goal,2.8,dt)
+            else stop(self) end
+            return
+        end
+        self.escape_clock=1.5;self.escape_threat=vector.new(threat);self.escape_goal=nil
+        self.route=nil;self.route_clock=0
+        local choices={}
         for _,r in ipairs({3,5}) do
             for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}}) do
                 for _,dy in ipairs({0,1,-1}) do
@@ -247,6 +254,8 @@ local function step(self,dt)
             end
         end
         if self.role=="guard" then
+            -- A confirmed sighting supersedes an older reported location.
+            self.ghost_warning=nil
             if self.form=="human" and gd<=2 and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then
                 stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,q)))
                 if self.attack<=0 then
