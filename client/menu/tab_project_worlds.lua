@@ -41,10 +41,10 @@ local function formspec()
         "style_type[button;bgcolor=#293845;textcolor=#FFFFFF;border=false]",
         "style[world_title;font=bold;font_size=*1.4]",
         "label[0.7,0.63;SEUS MUNDOS]",
-        "label[0.7,1.2;Escolha um mundo para continuar ou crie um novo.]",
+        "label[0.7,1.2;Escolha um mundo salvo ou comece uma nova partida.]",
         "box[0.7,1.63;14.6,0.035;#B88B43]",
         "style[project_world_new;bgcolor=#A76D17;font=bold]",
-        "button[10.9,0.55;4.4,0.82;project_world_new;+ Novo mundo]",
+        "button[10.9,0.55;4.4,0.82;project_world_new;+ Criar mundo]",
         "box[0.7,1.96;9.4,5.2;#1C2935]",
         "box[10.35,1.96;4.95,5.2;#1C2935]",
         "label[10.7,2.32;MUNDO SELECIONADO]",
@@ -61,7 +61,7 @@ local function formspec()
         f[#f+1]="style[project_world_delete;bgcolor=#553238]button[12.0,7.75;3.3,0.78;project_world_delete;Excluir mundo]"
     else
         f[#f+1]="label[1.2,4.0;Nenhum mundo criado.]"
-        f[#f+1]="label[1.2,4.6;Use Novo mundo para começar.]"
+        f[#f+1]="label[1.2,4.6;Use Criar mundo para começar a jogar.]"
         f[#f+1]="label[10.7,3.5;Nenhum mundo selecionado.]"
     end
     return table.concat(f)
