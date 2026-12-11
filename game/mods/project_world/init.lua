@@ -57,6 +57,7 @@ if not c.get_modpath("project_dragons") then
     local dragon_rules=dofile(path.."/dragon_rules.lua")
     assert(loadfile(path.."/dragon.lua"))(dragon_rules)
 end
+assert(loadfile(path.."/creative_creatures.lua"))(dofile(path.."/creative_creature_rules.lua"),altitude)
 local materials={
     habitavel={"mcl_core:dirt_with_grass","mcl_core:dirt","mcl_core:stone"},
     cosmica={"mcl_end:end_stone","mcl_end:end_stone","mcl_end:end_stone"},
