@@ -130,16 +130,24 @@ print("Spirit food: unloaded village accounting, no overlap, no replay and destr
 -- by someone else; after expiry the original worker may retry.
 set(crop,{name=R.mature});e.farm_scan=0;e.spores=0;e.carried_food=0;p=pos(-3,36,0)
 assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+local blocked_side=key(e.farm_task.dest)
 assert(not F.work(e,p,16,stand,stationary,stop))
 assert(not e.farm_task)
 second.farm_scan=0
 assert(F.work(second,p,.25,stand,stationary,stop) and second.farm_task)
 F.pause(second);e.farm_scan=0
+assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+assert(key(e.farm_task.dest)~=blocked_side)
+-- All four approaches can fail independently, after which the plot cools down.
+for i=1,3 do
+ assert(not F.work(e,p,16,stand,stationary,stop))
+ if i<3 then assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task) end
+end
 assert(not F.work(e,p,.25,stand,stationary,stop))
 now=now+31000000;e.farm_scan=0
 assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
 F.pause(e)
-print("Spirit food: delayed map verification and unreachable plot cooldown passed")
+print("Spirit food: delayed map verification, alternate crop approaches and plot cooldown passed")
 
 -- Reserve sales and consumption of carried food are counted separately.
 stock[R.stock_key(e)]=6
@@ -167,3 +175,15 @@ assert(interrupted.farm_scan==0 and interrupted.route==nil and interrupted.route
 assert(interrupted.nav_stuck==0)
 F.interrupt(interrupted);assert(interrupted.carried_food==2)
 print("Spirit food: emergency delivery interruption preserves cargo passed")
+
+-- A worker keeps its chosen depot side even when another side becomes
+-- closer while walking, provided its original approach remains valid.
+F.attach(farmer);farmer.carried_food=2;farmer.delivery_blocked=nil
+p=pos(34,36,30)
+assert(F.work(farmer,p,.25,stand,stationary,stop))
+local chosen=farmer.delivery_goal
+p=pos(31,36,27)
+assert(F.work(farmer,p,.25,stand,stationary,stop))
+assert(farmer.delivery_goal==chosen)
+F.detach(farmer,false)
+print("Spirit food: stable depot approach during movement passed")

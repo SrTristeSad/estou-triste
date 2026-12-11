@@ -30,13 +30,16 @@ local function available(e,p)
     local t=claims[k]
     return not t or t.owner==e.resident_id or t.expires<=now
 end
-local function avoid(e,p)
+local function avoid(e,p,dest)
     local now=c.get_us_time()
     e.farm_blocked=e.farm_blocked or {}
-    for k,until_time in pairs(e.farm_blocked) do
-        if until_time<=now then e.farm_blocked[k]=nil end
+    e.farm_approach_blocked=e.farm_approach_blocked or {}
+    local blocked=dest and e.farm_approach_blocked or e.farm_blocked
+    for k,until_time in pairs(blocked) do
+        if until_time<=now then blocked[k]=nil end
     end
-    e.farm_blocked[poskey(p)]=now+R.blocked_retry*1000000
+    local k=dest and (poskey(p).."/"..poskey(dest)) or poskey(p)
+    blocked[k]=now+R.blocked_retry*1000000
 end
 function F.pause(e)
     local t=e.farm_task
@@ -355,16 +358,21 @@ local function interaction_point(q)
     -- exposed top, while crops retain the original interaction height.
     return vector.offset(q,0,node(q)==R.depot and .65 or .3,0)
 end
-local function approach(e,p,q,stand,delivery)
+local function approach(e,p,q,stand,delivery,preferred)
     local best,distance
     local now=c.get_us_time()
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
         for _,dy in ipairs({0,1,-1}) do
             local v=vector.offset(q,d[1],dy,d[2])
-            local blocked=delivery and e.delivery_blocked and e.delivery_blocked[poskey(v)]
+            local k=poskey(v)
+            local blocked
+            if delivery then blocked=e.delivery_blocked and e.delivery_blocked[k]
+            else blocked=e.farm_approach_blocked and e.farm_approach_blocked[poskey(q).."/"..k] end
             if (not blocked or blocked<=now) and vector.distance(e.home,v)<=8 and stand(v,e.form)
                 and c.line_of_sight(vector.offset(v,0,.85,0),interaction_point(q)) then
                 local dist=vector.distance(p,v)
+                -- Keep the selected valid side until it fails or the task ends.
+                if preferred and preferred==k then return v,dist end
                 if not distance or dist<distance then best=v;distance=dist end
             end
         end
@@ -386,7 +394,8 @@ local function choose(e,p,stand,kind)
     -- Limit expensive approach/visibility probes, rotating the scan window
     -- so an obstruction in the nearest positions cannot starve the search.
     local count=#nodes
-    local start=count>0 and ((e.farm_cursor or 0)%count) or 0
+    e.farm_cursors=e.farm_cursors or {}
+    local start=count>0 and ((e.farm_cursors[kind] or 0)%count) or 0
     for i=0,math.min(32,count)-1 do
         local v=nodes[(start+i)%count+1]
         local q=kind=="harvest" and v or vector.offset(v,0,1,0)
@@ -398,7 +407,7 @@ local function choose(e,p,stand,kind)
             end
         end
     end
-    if not best then e.farm_cursor=start+32 else e.farm_cursor=0 end
+    if not best then e.farm_cursors[kind]=start+32 else e.farm_cursors[kind]=0 end
     return best
 end
 function F.work(e,p,dt,stand,move,stop)
@@ -410,9 +419,11 @@ function F.work(e,p,dt,stand,move,stop)
     if (e.carried_food or 0)>0 then
         F.pause(e)
         local stock=F.stock(e)
-        if stock>=R.capacity then return false end
+        if stock>=R.capacity then
+            e.delivery_goal=nil;e.delivery_elapsed=0;return false
+        end
         local q=depot(e)
-        local dest=q and approach(e,p,q,stand,true)
+        local dest=q and approach(e,p,q,stand,true,e.delivery_goal)
         -- Test-spawned residents have no generated home; their original
         -- home is a delivery point, not a fabricated village structure.
         if not q and not R.village_center(e) and stand(e.home,e.form) then dest=e.home end
@@ -449,13 +460,20 @@ function F.work(e,p,dt,stand,move,stop)
     e.farm_scan=math.max(0,(e.farm_scan or 0)-dt)
     if e.farm_task then
         local t=e.farm_task;t.ttl=t.ttl-dt
-        if t.ttl<=0 then
-            -- A worker had time to reach its target but failed. Let another
-            -- worker try it, and seek a different crop or plot ourselves.
-            avoid(e,t.pos);F.pause(e);e.farm_scan=0
-        elseif not available(e,t.pos) or (t.kind=="harvest" and not ready(e,t.pos))
+        if not available(e,t.pos) or (t.kind=="harvest" and not ready(e,t.pos))
             or (t.kind=="plant" and (not R.seed_source(e.spores,F.stock(e)) or not placeable(t.pos,""))) then
-            F.pause(e)
+            F.pause(e);e.farm_scan=0
+        elseif t.ttl<=0 or not stand(t.dest,e.form)
+            or not c.line_of_sight(vector.offset(t.dest,0,.85,0),interaction_point(t.pos)) then
+            -- One obstructed approach does not make the whole crop unusable.
+            -- Release the claim and let other workers compete normally.
+            avoid(e,t.pos,t.dest)
+            local alternative=approach(e,p,t.pos,stand)
+            if not alternative then avoid(e,t.pos) end
+            F.pause(e);e.farm_scan=0;e.route=nil;e.route_clock=0
+            e.nav_progress=nil;e.nav_stuck=0
+            -- No harvest or new claim on the same failed movement tick.
+            stop(e);return false
         else claim(e,t) end
     end
     if not e.farm_task and e.farm_scan<=0 then
@@ -475,7 +493,7 @@ function F.work(e,p,dt,stand,move,stop)
     end
     local t=e.farm_task
     if not t then return false end
-    if vector.distance(p,t.dest)<=.65 and vector.distance(p,t.pos)<=2
+    if stand(t.dest,e.form) and vector.distance(p,t.dest)<=.65 and vector.distance(p,t.pos)<=2
         and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(t.pos,0,.3,0)) then
         stop(e)
         if t.kind=="harvest" and ready(e,t.pos) then
