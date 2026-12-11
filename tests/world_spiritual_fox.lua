@@ -43,3 +43,12 @@ local origin={x=0,y=0,z=0};local danger={x=2,y=0,z=0}
 local a={x=-3,y=0,z=0};local b={x=-5,y=0,z=0}
 local ranked=R.escape_candidates(origin,danger,origin,{a,b,{x=1,y=0,z=0},{x=-12,y=0,z=0}},8)
 assert(#ranked==2 and ranked[1].pos==b and ranked[2].pos==a)
+
+-- A local witness may warn nearby village members, never distant villages.
+local sender={pos={x=0,y=0,z=0},home={x=0,y=0,z=0}}
+local receiver={pos={x=5,y=0,z=0},home={x=10,y=0,z=0}}
+local danger={x=4,y=0,z=0}
+assert(R.can_warn(sender,receiver,danger,8))
+assert(not R.can_warn(sender,receiver,danger,4))
+receiver.pos.x=20;assert(not R.can_warn(sender,receiver,danger,14))
+receiver.pos.x=5;receiver.home.x=40;assert(not R.can_warn(sender,receiver,danger,50))

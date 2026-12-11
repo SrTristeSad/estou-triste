@@ -73,21 +73,34 @@ local function move(self,p,target,speed,dt)
         local found
         for r=1,2 do
             for dx=-r,r do for dz=-r,r do
-                local q=vector.offset(goal,dx,0,dz)
-                if stand(q,self.form) and R.distance(self.home,q)<=leash(self) then found=q;break end
+                for _,dy in ipairs({0,-1,1,-2,-3,-4}) do
+                    local q=vector.offset(goal,dx,dy,dz)
+                    if stand(q,self.form) and R.distance(self.home,q)<=leash(self) then found=q;break end
+                end
+                if found then break end
             end if found then break end end
             if found then break end
         end
         goal=found or cell(self.home)
     end
     self.route_clock=(self.route_clock or 0)-dt
+    if R.distance(from,goal)<.1 then stop(self);return end
     if self.route_clock<=0 or not self.goal or R.distance(goal,self.goal)>1.5 then
         self.goal=goal;self.route_clock=1.2
         self.route=c.find_path(from,goal,18,1,1,"A*_noprefetch")
         self.route_index=2
     end
     local q=self.route and self.route[self.route_index]
-    if q and R.distance(from,q)<=.1 then self.route_index=self.route_index+1;q=self.route[self.route_index] end
+    while q and R.distance(p,q)<.30 do self.route_index=self.route_index+1;q=self.route[self.route_index] end
+    if q then
+        if self.nav_progress and R.distance(p,self.nav_progress)<.12 then
+            self.nav_stuck=(self.nav_stuck or 0)+dt
+        else self.nav_progress=vector.new(p);self.nav_stuck=0 end
+        if self.nav_stuck>=1.5 then
+            self.route=nil;self.route_clock=0;self.nav_stuck=0
+            self.escape_clock=0;self.wander=0;stop(self);return
+        end
+    else self.nav_progress=nil;self.nav_stuck=0 end
     -- A failed route is cached until the next planning interval. Never
     -- shortcut an abyss or a wall just because the target is close.
     if not q then stop(self);return end
@@ -147,13 +160,17 @@ local function step(self,dt)
         end
     end
     self.ghost_memory_time=math.max(0,(self.ghost_memory_time or 0)-dt)
-    local frightened=not hostile and self.role~="guard" and self.role~="violent" and self.ghost_memory_time>0
+    self.warn_clock=math.max(0,(self.warn_clock or 0)-dt)
+    local warning=self.ghost_warning
+    if warning and warning.expires<=c.get_us_time() then self.ghost_warning=nil;warning=nil end
+    local frightened=not hostile and self.role~="guard" and self.role~="violent" and (self.ghost_memory_time>0 or warning~=nil)
     local form=hostile and "fox" or (not frightened and room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
     if self.role=="resident" and not target and self.temper==1 then form="fox" end
     set_form(self,form)
     -- A guard prioritises ghosts over its routine. Civilians retreat from them.
     local ghost,gd=nil,12
-    for _,obj in ipairs(c.get_objects_inside_radius(p,12)) do
+    local nearby=c.get_objects_inside_radius(p,12)
+    for _,obj in ipairs(nearby) do
         local e=obj:get_luaentity();local q=obj:get_pos()
         if e and e.name=="project_world:weeping_ghost" and q and obj:get_hp()>0 then
             local d=R.distance(p,q)
@@ -162,6 +179,17 @@ local function step(self,dt)
     end
     if ghost and not hostile then
         local q=ghost:get_pos()
+        -- Only direct witnesses raise an alarm; no endless alarm relays.
+        if self.warn_clock<=0 and self.role~="violent" and (self.role=="guard" or gd<=6) then
+            self.warn_clock=2
+            for _,obj in ipairs(nearby) do
+                local ally=obj:get_luaentity();local ap=obj:get_pos()
+                if ally and ally~=self and ally.name==name and ally.home and ap and obj:get_hp()>0
+                    and ally.role~="violent" and R.can_warn({pos=p,home=self.home},{pos=ap,home=ally.home},q,leash(ally)) then
+                    ally.ghost_warning={pos=vector.new(q),expires=c.get_us_time()+5000000}
+                end
+            end
+        end
         if self.role=="guard" then
             if self.form=="human" and gd<=2 and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then
                 stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,q)))
@@ -175,9 +203,15 @@ local function step(self,dt)
             set_form(self,"fox");flee(self,p,q,dt);return
         end
     end
-    -- A civilian stays frightened briefly after losing sight of a ghost.
-    if frightened and self.ghost_memory then
-        set_form(self,"fox");flee(self,p,self.ghost_memory,dt);return
+    -- Guards investigate a reported position, but attack only a visible ghost.
+    if not hostile and self.role=="guard" and warning then
+        if R.distance(p,warning.pos)>2 then move(self,p,warning.pos,2.4,dt);return end
+        self.ghost_warning=nil
+    end
+    -- A civilian reacts to a recent warning even before seeing the enemy.
+    local remembered=self.ghost_memory_time>0 and self.ghost_memory or (warning and warning.pos)
+    if frightened and remembered then
+        set_form(self,"fox");flee(self,p,remembered,dt);return
     end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
         local q=target:get_pos()
@@ -198,7 +232,7 @@ local function step(self,dt)
     end
     self.escape_goal=nil;self.escape_threat=nil;self.escape_clock=0
     self.wander=self.wander-dt
-    if self.wander<=0 or not self.dest then
+    if self.wander<=0 or not self.dest or (self.role=="guard" and R.distance(p,self.dest)<.5) then
         self.wander=4+math.random()*5
         local radius=self.role=="guard" and 8 or self.role=="resident" and 6 or 3
         self.dest=nil

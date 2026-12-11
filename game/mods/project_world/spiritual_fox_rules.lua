@@ -23,6 +23,12 @@ function R.escape_candidates(pos,threat,home,candidates,leash)
     table.sort(result,function(a,b)return a.score>b.score end)
     return result
 end
+-- Warnings are local and never propagate from a remembered warning.
+function R.can_warn(sender,receiver,threat,leash)
+    return R.distance(sender.pos,receiver.pos)<=12
+        and R.distance(sender.home,receiver.home)<=32
+        and R.distance(receiver.home,threat)<=leash
+end
 function R.allowed(mode) return mode~="oneblock" and mode~="solitary" end
 function R.identity(pos)
     return "fox:"..pos.x..":"..pos.y..":"..pos.z

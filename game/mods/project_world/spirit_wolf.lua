@@ -142,6 +142,9 @@ local function step(self,dt)
                 self.route_clock=1.25;self.route_goal=goal
                 self.route=c.find_path(from,goal,20,1,1,"A*_noprefetch")
                 self.route_index=2
+                if not self.route and self.owner=="" and project_world.mode~="biotec" then
+                    self.wander=5;self.destination=nil
+                end
             end
             local dest=self.route and self.route[self.route_index]
             -- Invalidate a route after sustained lack of progress rather than
