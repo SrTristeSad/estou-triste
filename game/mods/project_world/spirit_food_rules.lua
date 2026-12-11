@@ -8,6 +8,9 @@ R.depot="project_world:spirit_food_depot"
 R.spread_limit=2
 R.seed_capacity=2
 R.sale_reserve=4
+R.help_start=4
+R.help_end=12
+R.plot_target=4
 R.soils={"mcl_crimson:crimson_nylium","mcl_crimson:warped_nylium","mcl_nether:soul_sand","mcl_nether:netherrack"}
 local soil={}
 for _,n in ipairs(R.soils) do soil[n]=true end
@@ -51,6 +54,25 @@ function R.can_farm(e,profile)
     -- substitutes for the absent peaceful resident without changing roles.
     local id="fox:"..(h.x-10)..":"..h.y..":"..(h.z+10)
     return profile(id,3).role=="violent"
+end
+-- A merchant helps only while reserves are low, with hysteresis to avoid
+-- switching jobs on every individual harvest. Guards keep their duty.
+function R.should_farm(e,stock)
+    if e.role=="guard" or e.role=="violent" then return false end
+    if e.food_worker or (e.carried_food or 0)>0 then return true end
+    if e.role~="merchant" or not R.village_center(e) then return false end
+    if e.farm_help then return stock<R.help_end end
+    return stock<=R.help_start
+end
+-- Prefer two short rows on the outer side of a residence. No blocks are
+-- leveled or placed to make a plot fit; natural soil remains mandatory.
+function R.plot_penalty(e,q)
+    local center=R.village_center(e)
+    if not center then return 0 end
+    local dx=q.x-e.home.x;local dz=q.z-e.home.z
+    local side=e.home.x<center.x and -1 or 1
+    local row=math.min(math.abs(dx-side*4),math.abs(dx-side*6))
+    return 3*row+2*math.max(0,math.abs(dz)-2)+.5*math.abs(q.y-e.home.y)
 end
 function R.add(stock,n) return math.min(R.capacity,math.max(0,stock)+n) end
 function R.take(stock,n)

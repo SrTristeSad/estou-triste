@@ -1,6 +1,7 @@
 -- Run the actual farming callbacks using a minimal loaded map.
 local R=dofile("game/mods/project_world/spirit_food_rules.lua")
 local nodes,meta,defs,abms,stock={},{},{},{},{}
+local now=1000000
 local function key(p)return p.x..":"..p.y..":"..p.z end
 vector={
  offset=function(p,x,y,z)return{x=p.x+x,y=p.y+y,z=p.z+z}end,
@@ -21,7 +22,7 @@ core={
  item_eat=function()return function()end end,
  register_node=function(n,d)defs[n]=d end,register_craftitem=function(n,d)defs[n]=d end,
  register_abm=function(d)abms[d.label]=d end,line_of_sight=function()return true end,
- chat_send_player=function()end,
+ chat_send_player=function()end,get_us_time=function()return now end,
  find_nodes_in_area=function(lo,hi,names)
   local allow={};for _,n in ipairs(names)do allow[n]=true end
   local out={};for x=lo.x,hi.x do for y=lo.y,hi.y do for z=lo.z,hi.z do
@@ -57,3 +58,19 @@ set(crop,{name="air"});stock[R.stock_key(e)]=1;e.farm_scan=0;p=pos(1,36,0)
 assert(F.work(e,p,.25,stand,move,stop))
 assert(node(crop)==R.young and F.stock(e)==0)
 print("Spirit food: actual harvest, delivery, meal, growth, ownership and reserve seed callbacks passed")
+
+-- A second worker cannot harvest a crop currently claimed by another.
+set(crop,{name=R.mature});e.farm_scan=0;e.spores=0;p=pos(-3,36,0)
+local second={role="resident",resident_id="test:2",home=home,form="human",food_worker=true,spores=0,carried_food=0}
+local function stationary()end
+assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+assert(not F.work(second,p,.25,stand,stationary,stop) and not second.farm_task)
+F.pause(e);second.farm_scan=0
+assert(F.work(second,p,.25,stand,stationary,stop) and second.farm_task)
+now=now+5000000;e.farm_scan=0
+assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+F.pause(e);F.pause(second)
+-- Cultivated crops stay assigned to their village.
+getmeta(crop):set_string("farm_owner",R.stock_key(second));e.farm_scan=0
+assert(not F.work(e,p,.25,stand,stationary,stop))
+print("Spirit food: crop claims, timeout, interruption and ownership passed")

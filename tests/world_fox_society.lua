@@ -72,3 +72,10 @@ assert(not R.can_farm({role="guard"},function()error("unused")end))
 
 assert(R.sellable(4)==0 and R.sellable(6)==2 and R.sellable(0)==0)
 assert(R.seed_source(1,0)=="spore" and R.seed_source(0,2)=="stock" and not R.seed_source(0,0))
+
+assert(R.should_farm(merchant,4) and not R.should_farm(merchant,5))
+merchant.farm_help=true
+assert(R.should_farm(merchant,11) and not R.should_farm(merchant,12))
+merchant.carried_food=2;assert(R.should_farm(merchant,48))
+assert(not R.should_farm({role="guard",food_worker=true},0))
+assert(R.plot_penalty(merchant,{x=-14,y=37,z=-10})<R.plot_penalty(merchant,{x=-6,y=37,z=-10}))

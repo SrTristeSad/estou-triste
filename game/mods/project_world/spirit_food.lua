@@ -3,6 +3,23 @@
 local A,storage,R=...
 local c=core
 local F={food=R.food}
+-- Transient claims are released on interruption or expiry, and weak values
+-- prevent abandoned tasks accumulating in a long-running server.
+local claims=setmetatable({},{__mode="v"})
+local function poskey(p) return p.x..":"..p.y..":"..p.z end
+local function available(e,p)
+    local t=claims[poskey(p)]
+    return not t or t.owner==e.resident_id or t.expires<=c.get_us_time()
+end
+function F.pause(e)
+    local t=e.farm_task
+    if t and claims[poskey(t.pos)]==t then claims[poskey(t.pos)]=nil end
+    e.farm_task=nil
+end
+local function claim(e,t)
+    t.owner=e.resident_id;t.expires=c.get_us_time()+4000000
+    claims[poskey(t.pos)]=t
+end
 local function infernal(p) return p and p.y>=-24 and A.infernal(p.y) end
 local function node(p) local n=c.get_node_or_nil(p);return n and n.name end
 local function soil(p) return infernal(p) and R.soil(node(vector.offset(p,0,-1,0))) end
@@ -145,8 +162,12 @@ local function accessible(e,q)
     return soil(q) and not c.is_protected(q,"") and not c.is_protected(vector.offset(q,0,-1,0),"")
         and vector.distance(e.home,q)<=7
 end
+local function owned_crop(e,q)
+    local m=c.get_meta(q);local owner=m:get_string("farm_owner")
+    return m:get_string("grower")=="" and (owner=="" or owner==R.stock_key(e))
+end
 local function ready(e,q)
-    return accessible(e,q) and node(q)==R.mature and c.get_meta(q):get_string("grower")==""
+    return accessible(e,q) and node(q)==R.mature and owned_crop(e,q)
 end
 local function interaction_point(q)
     -- A solid depot blocks line-of-sight to its own center. Use its
@@ -173,7 +194,12 @@ local function choose(e,p,stand,kind)
     local names=kind=="harvest" and {R.mature} or R.soils
     local best,score
     local nodes=c.find_nodes_in_area(lo,hi,names)
-    table.sort(nodes,function(a,b)return vector.distance(p,a)<vector.distance(p,b) end)
+    local function rank(v)
+        if kind=="harvest" then return vector.distance(p,v) end
+        local q=vector.offset(v,0,1,0)
+        return vector.distance(p,q)+R.plot_penalty(e,q)
+    end
+    table.sort(nodes,function(a,b)return rank(a)<rank(b) end)
     -- Limit expensive approach/visibility probes, rotating the scan window
     -- so an obstruction in the nearest positions cannot starve the search.
     local count=#nodes
@@ -181,10 +207,11 @@ local function choose(e,p,stand,kind)
     for i=0,math.min(32,count)-1 do
         local v=nodes[(start+i)%count+1]
         local q=kind=="harvest" and v or vector.offset(v,0,1,0)
-        if (kind=="harvest" and ready(e,q)) or (kind=="plant" and accessible(e,q) and placeable(q,"")) then
+        if available(e,q) and ((kind=="harvest" and ready(e,q)) or (kind=="plant" and accessible(e,q) and placeable(q,""))) then
             local dest,d=approach(e,p,q,stand)
-            if dest and (not score or d<score) then
-                best={pos=q,dest=dest,kind=kind};score=d
+            local cost=dest and (d+(kind=="plant" and R.plot_penalty(e,q) or 0))
+            if cost and (not score or cost<score) then
+                best={pos=q,dest=dest,kind=kind};score=cost
             end
         end
     end
@@ -192,11 +219,12 @@ local function choose(e,p,stand,kind)
     return best
 end
 function F.work(e,p,dt,stand,move,stop)
-    if not e.food_worker or project_world.mode=="biotec" then
-        e.farm_task=nil;return false
+    if project_world.mode=="biotec" or not R.should_farm(e,F.stock(e)) then
+        e.farm_help=false;F.pause(e);return false
     end
+    if not e.food_worker then e.farm_help=true end
     if (e.carried_food or 0)>0 then
-        e.farm_task=nil
+        F.pause(e)
         local stock=F.stock(e)
         if stock>=R.capacity then return false end
         local q=depot(e)
@@ -211,16 +239,16 @@ function F.work(e,p,dt,stand,move,stop)
         else move(e,p,dest,1.45,dt) end
         return true
     end
-    if F.stock(e)>R.capacity-R.yield then e.farm_task=nil;return false end
+    if F.stock(e)>R.capacity-R.yield then F.pause(e);return false end
     -- Do not harvest for a village without a usable physical drop-off.
-    if R.village_center(e) and not depot(e) then e.farm_task=nil;return false end
+    if R.village_center(e) and not depot(e) then F.pause(e);return false end
     e.farm_scan=math.max(0,(e.farm_scan or 0)-dt)
     if e.farm_task then
         local t=e.farm_task;t.ttl=t.ttl-dt
-        if t.ttl<=0 or (t.kind=="harvest" and not ready(e,t.pos))
+        if t.ttl<=0 or not available(e,t.pos) or (t.kind=="harvest" and not ready(e,t.pos))
             or (t.kind=="plant" and (not R.seed_source(e.spores,F.stock(e)) or not placeable(t.pos,""))) then
-            e.farm_task=nil
-        end
+            F.pause(e)
+        else claim(e,t) end
     end
     if not e.farm_task and e.farm_scan<=0 then
         e.farm_scan=5
@@ -231,11 +259,11 @@ function F.work(e,p,dt,stand,move,stop)
                 vector.offset(e.home,7,3,7),{R.young,R.middle,R.mature})
             local viable=0
             for _,q in ipairs(crops) do
-                if accessible(e,q) and c.get_meta(q):get_string("grower")=="" then viable=viable+1 end
+                if accessible(e,q) and owned_crop(e,q) then viable=viable+1 end
             end
-            if viable<2 and (e.spores>0 or viable==0) then task=choose(e,p,stand,"plant") end
+            if viable<R.plot_target and (e.spores>0 or viable==0) then task=choose(e,p,stand,"plant") end
         end
-        if task then task.ttl=15;e.farm_task=task;e.route_clock=0 end
+        if task then task.ttl=15;e.farm_task=task;e.route_clock=0;claim(e,task) end
     end
     local t=e.farm_task
     if not t then return false end
@@ -250,10 +278,11 @@ function F.work(e,p,dt,stand,move,stop)
             local source=R.seed_source(e.spores,F.stock(e))
             if source=="spore" or (source=="stock" and F.take(e,1)) then
                 if source=="spore" then e.spores=e.spores-1 end
-                c.set_node(t.pos,{name=R.young});c.get_meta(t.pos):set_int("cultivated",1)
+                c.set_node(t.pos,{name=R.young})
+                local m=c.get_meta(t.pos);m:set_int("cultivated",1);m:set_string("farm_owner",R.stock_key(e))
             end
         end
-        e.farm_task=nil;e.farm_scan=3
+        F.pause(e);e.farm_scan=3
     else move(e,p,t.dest,1.45,dt) end
     return true
 end

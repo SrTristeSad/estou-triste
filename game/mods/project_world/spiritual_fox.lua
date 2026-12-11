@@ -209,6 +209,7 @@ local function step(self,dt)
             return
         elseif gd<=6 and self.role~="violent" then
             self.ghost_memory=vector.new(q);self.ghost_memory_time=R.fear_time(self.role,hostile,self.ghost_memory_time,0,gd)
+            if Food then Food.pause(self) end
             set_form(self,"fox");flee(self,p,q,dt);return
         end
     end
@@ -220,6 +221,7 @@ local function step(self,dt)
     -- Flee only after personally seeing a ghost. Memory can extend an
     -- existing escape, but a warning alone never frightens a civilian.
     if frightened and self.ghost_memory then
+        if Food then Food.pause(self) end
         set_form(self,"fox");flee(self,p,self.ghost_memory,dt);return
     end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
@@ -235,8 +237,10 @@ local function step(self,dt)
         end
     elseif self.threat>0 and target then
         local q=target:get_pos()
+        if Food then Food.pause(self) end
         flee(self,p,q,dt);return
     elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
+        if Food then Food.pause(self) end
         stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
     end
     self.escape_goal=nil;self.escape_threat=nil;self.escape_clock=0
@@ -301,8 +305,12 @@ c.register_entity(name,{
     end,
     get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock,carried_food=self.carried_food,missed_meals=self.missed_meals}) end,
     on_step=step,
-    on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
+    on_deactivate=function(self)
+        if Food then Food.pause(self) end
+        if self.sword then self.sword:remove();self.sword=nil end
+    end,
     on_death=function(self)
+        if Food then Food.pause(self) end
         if self.sword then self.sword:remove();self.sword=nil end
         local p=self.object:get_pos()
         if Food and p and (self.carried_food or 0)>0 then
