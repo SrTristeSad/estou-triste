@@ -5,8 +5,8 @@ local function key(x,z) return x..":"..z end
 function L.prepare(G,a,seed)
     if not a.infernal_v8 then return end
     local hash=G.hash(seed..":lava:"..a.x..":"..a.z)
-    local radius=math.max(3,math.floor(a.radius*(.19+(hash%5)*.025)))
-    local cx=a.x+(a.large and math.floor(a.radius*.36) or 0)
+    local radius=math.max(3,math.floor(a.radius*(a.large and (.16+(hash%5)*.009) or (.19+(hash%5)*.025))))
+    local cx=a.x+(a.large and math.floor(a.radius*.48) or 0)
     local cz=a.z
     local level=a.y-1
     local basin={}

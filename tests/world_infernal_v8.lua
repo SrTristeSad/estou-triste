@@ -35,7 +35,7 @@ for _,a in ipairs(G.intersections("42","survival",{x=-1800,y=-20,z=-1800},{x=180
         end
     end
 end
-assert(large>0 and small>0 and count>0 and villages>0)
+assert(large>0 and small>0 and count>0 and villages>=10)
 for _,a in ipairs(G.intersections("42","survival",{x=-1800,y=-20,z=-1800},{x=1800,y=120,z=1800},true)) do
     if a.region=="infernal" then assert(not a.large and not a.infernal_v8) end
 end

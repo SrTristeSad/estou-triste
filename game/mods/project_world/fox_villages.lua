@@ -6,7 +6,7 @@ local C="mcl_crimson:"
 local function key(x,z) return x..":"..z end
 local homes={{x=-10,z=-10},{x=10,z=-10},{x=-10,z=10},{x=10,z=10}}
 function V.prepare(G,a,seed)
-    if a.region~="infernal" or a.radius<30 or G.hash(seed..":foxvillage:"..a.x..":"..a.z)%(a.infernal_v8 and a.large and 2 or 4)~=0 then return end
+    if a.region~="infernal" or a.radius<30 or G.hash(seed..":foxvillage:"..a.x..":"..a.z)%(a.infernal_v8 and a.large and 1 or 4)~=0 then return end
     local v={floor=a.y+1,columns={},homes=homes}
     local function mark(dx,dz)
         local x,z=a.x+dx,a.z+dz
