@@ -2,6 +2,9 @@
 local R=dofile("game/mods/project_world/spirit_food_rules.lua")
 local nodes,meta,defs,abms,stock={},{},{},{},{}
 local now=1000000
+local game_time=100
+local journals,encoded={},{}
+local serial=0
 local function key(p)return p.x..":"..p.y..":"..p.z end
 vector={
  offset=function(p,x,y,z)return{x=p.x+x,y=p.y+y,z=p.z+z}end,
@@ -23,6 +26,9 @@ core={
  register_node=function(n,d)defs[n]=d end,register_craftitem=function(n,d)defs[n]=d end,
  register_abm=function(d)abms[d.label]=d end,line_of_sight=function()return true end,
  chat_send_player=function()end,get_us_time=function()return now end,
+ get_gametime=function()return game_time end,
+ serialize=function(v)serial=serial+1;local k=tostring(serial);encoded[k]=v;return k end,
+ deserialize=function(k)return encoded[k] end,
  find_nodes_in_area=function(lo,hi,names)
   local allow={};for _,n in ipairs(names)do allow[n]=true end
   local out={};for x=lo.x,hi.x do for y=lo.y,hi.y do for z=lo.z,hi.z do
@@ -32,7 +38,8 @@ core={
 }
 project_world={mode="survival"}
 local F=assert(loadfile("game/mods/project_world/spirit_food.lua"))({infernal=function(y)return y<=120 end},{
- get_int=function(_,k)return stock[k] or 0 end,set_int=function(_,k,v)stock[k]=v end
+ get_int=function(_,k)return stock[k] or 0 end,set_int=function(_,k,v)stock[k]=v end,
+ get_string=function(_,k)return journals[k] or "" end,set_string=function(_,k,v)journals[k]=v end
 },R)
 local home=pos(0,36,0);local crop=pos(2,36,0);set(pos(2,35,0),{name=R.soils[1]});set(crop,{name=R.mature})
 local e={role="resident",resident_id="test:1",home=home,form="human",food_worker=true,spores=0,carried_food=0}
@@ -74,3 +81,34 @@ F.pause(e);F.pause(second)
 getmeta(crop):set_string("farm_owner",R.stock_key(second));e.farm_scan=0
 assert(not F.work(e,p,.25,stand,stationary,stop))
 print("Spirit food: crop claims, timeout, interruption and ownership passed")
+
+-- Exercise the real attach/unload/reload path, with a proven crop and depot.
+local h=pos(30,36,30);local q=pos(32,36,30)
+local farmer={role="resident",resident_id="fox:30:36:30",home=h,variant=3,
+ form="human",food_worker=true,spores=0,carried_food=0}
+local guard={role="guard",resident_id="fox:50:36:30",home=pos(50,36,30),variant=4}
+set(pos(31,35,30),{name="mcl_crimson:warped_hyphae_wood"})
+set(pos(32,35,30),{name=R.soils[1]});set(q,{name=R.mature})
+F.attach(farmer);F.attach(guard)
+p=pos(32,36,31)
+assert(F.work(farmer,p,.25,stand,move,stop))
+assert(farmer.carried_food==2 and node(q)==R.young)
+assert(F.work(farmer,p,.25,stand,move,stop))
+assert(F.work(farmer,p,.25,stand,move,stop))
+assert(F.stock(farmer)==2)
+F.detach(farmer,false)
+game_time=340
+-- Another resident still active: no offline simulation.
+F.attach(farmer);assert(F.stock(farmer)==2)
+F.detach(farmer,false);F.detach(guard,false)
+game_time=580
+F.attach(farmer)
+assert(F.stock(farmer)==2) -- two cycles: 2 produced and 2 consumed each
+assert(node(q)==R.young)
+F.attach(guard);assert(F.stock(guard)==2) -- no replay for second arrival
+F.detach(farmer,false);F.detach(guard,false)
+-- Missing crop: meals still deplete the reserve, no phantom harvest.
+set(q,{name="air"});game_time=820;F.attach(farmer)
+assert(F.stock(farmer)==0)
+F.detach(farmer,true)
+print("Spirit food: unloaded village accounting, no overlap, no replay and destroyed crop checks passed")

@@ -11,6 +11,22 @@ R.sale_reserve=4
 R.help_start=4
 R.help_end=12
 R.plot_target=4
+R.offline_limit=1800
+R.offline_interval=120
+-- Conservative abstract work: at most two verified crops per farmer
+-- in each two-minute cycle. No virtual seeds or new crops are created.
+function R.offline_balance(stock,elapsed,members,workers,crops,has_depot)
+    local cycles=math.floor(math.min(R.offline_limit,math.max(0,elapsed))/R.offline_interval)
+    local harvests=has_depot and math.min(crops,workers*2) or 0
+    local produced,consumed,missed=0,0,0
+    for i=1,cycles do
+        local yield=math.min(R.capacity-stock,harvests*R.yield)
+        stock=stock+yield;produced=produced+yield
+        local meal=math.min(stock,members)
+        stock=stock-meal;consumed=consumed+meal;missed=missed+members-meal
+    end
+    return stock,produced,consumed,missed,cycles,harvests
+end
 R.soils={"mcl_crimson:crimson_nylium","mcl_crimson:warped_nylium","mcl_nether:soul_sand","mcl_nether:netherrack"}
 local soil={}
 for _,n in ipairs(R.soils) do soil[n]=true end

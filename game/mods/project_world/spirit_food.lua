@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Loaded-area crop growth and physical resident farming; no offline production.
+-- Physical farming while loaded; bounded settlement reconciliation on reload.
 local A,storage,R=...
 local c=core
 local F={food=R.food}
@@ -23,6 +23,100 @@ end
 local function infernal(p) return p and p.y>=-24 and A.infernal(p.y) end
 local function node(p) local n=c.get_node_or_nil(p);return n and n.name end
 local function soil(p) return infernal(p) and R.soil(node(vector.offset(p,0,-1,0))) end
+-- A village is simulated only across an interval with no active residents.
+-- Use game time, not wall time, and never force-load mapblocks.
+local villages={}
+local function journal_key(key) return key..":inactive" end
+local function count_active(v) return next(v.active)~=nil end
+local function remember(v,field,p)
+    if not v then return end
+    local entries=v[field]
+    local key=poskey(p)
+    if entries[key] then return end
+    local count=0;for _ in pairs(entries) do count=count+1 end
+    if count>=24 then return end
+    entries[key]={x=p.x,y=p.y,z=p.z}
+end
+local function journal(v,key,now)
+    storage:set_string(journal_key(key),c.serialize({at=now,members=v.members,crops=v.crops,depots=v.depots}))
+end
+function F.attach(e)
+    if project_world.mode=="biotec" or not R.village_center(e) then return end
+    local key=R.stock_key(e)
+    local v=villages[key]
+    if not v then
+        local raw=storage:get_string(journal_key(key))
+        local saved=raw~="" and c.deserialize(raw,true) or nil
+        if type(saved)~="table" then saved={} end
+        v={active={},members=saved.members or {},crops=saved.crops or {},depots=saved.depots or {},pending=saved.at}
+        villages[key]=v
+        -- Consume the journal once, before crediting anything. A crash can
+        -- lose a catch-up, but cannot replay the same one for free food.
+        storage:set_string(journal_key(key),"")
+    end
+    v.active[e.resident_id]=true
+    e.food_village=v
+    -- Keep the previous roster until reconciliation, then incorporate arrivals.
+    if not v.pending then
+        v.members[e.resident_id]={role=e.role,worker=e.food_worker==true}
+    end
+end
+local function reconcile(e)
+    local v=e.food_village
+    if not v then return end
+    local key=R.stock_key(e)
+    if v.pending then
+        local since=v.pending;v.pending=nil
+        local members,workers=0,0
+        for _,m in pairs(v.members) do
+            if m.role~="violent" then members=members+1 end
+            if m.worker then workers=workers+1 end
+        end
+        local depot_ok=false
+        for k,p in pairs(v.depots) do
+            local n=node(p)
+            if n==R.depot and not c.is_protected(p,"") and c.get_meta(p):get_string("food_key")==key then
+                depot_ok=true
+            elseif n and n~="ignore" then v.depots[k]=nil end
+        end
+        local crops={}
+        for k,p in pairs(v.crops) do
+            local n=node(p)
+            if n==R.young or n==R.middle or n==R.mature then
+                local m=c.get_meta(p)
+                if soil(p) and not c.is_protected(p,"") and not c.is_protected(vector.offset(p,0,-1,0),"")
+                    and m:get_string("grower")=="" and m:get_string("farm_last_key")==key
+                    and (m:get_string("farm_owner")=="" or m:get_string("farm_owner")==key) then
+                    crops[#crops+1]=p
+                end
+            elseif n and n~="ignore" then v.crops[k]=nil end
+        end
+        table.sort(crops,function(a,b)return poskey(a)<poskey(b)end)
+        local stock,produced,_,_,_,harvests=R.offline_balance(storage:get_int(key),c.get_gametime()-since,members,workers,#crops,depot_ok)
+        if produced>0 then
+            for i=1,math.min(harvests,#crops) do
+                c.swap_node(crops[i],{name=R.young})
+                c.get_meta(crops[i]):set_int("cultivated",1)
+            end
+        end
+        storage:set_int(key,stock)
+    end
+    v.members[e.resident_id]={role=e.role,worker=e.food_worker==true}
+end
+function F.detach(e,removed)
+    F.pause(e)
+    local v=e.food_village
+    if not v then return end
+    reconcile(e)
+    local key=R.stock_key(e)
+    v.active[e.resident_id]=nil
+    if removed then v.members[e.resident_id]=nil end
+    e.food_village=nil
+    if not count_active(v) then
+        journal(v,key,c.get_gametime())
+        villages[key]=nil
+    end
+end
 local function placeable(p,actor)
     return soil(p) and node(p)=="air" and not c.is_protected(p,actor)
         and not c.is_protected(vector.offset(p,0,-1,0),actor)
@@ -109,7 +203,10 @@ c.register_node(R.depot,{
         return stack
     end
 })
-function F.stock(e) return storage:get_int(R.stock_key(e)) end
+function F.stock(e)
+    reconcile(e)
+    return storage:get_int(R.stock_key(e))
+end
 function F.sellable(e) return R.sellable(F.stock(e)) end
 function F.take(e,n)
     local left=R.take(F.stock(e),n)
@@ -133,7 +230,9 @@ local function depot(e)
     end
     for _,p in ipairs(spots) do
         if node(p)==R.depot and not c.is_protected(p,"")
-            and c.get_meta(p):get_string("food_key")==key then return p end
+            and c.get_meta(p):get_string("food_key")==key then
+            remember(e.food_village,"depots",p);return p
+        end
     end
     for _,p in ipairs(spots) do
         local floor=vector.offset(p,0,-1,0)
@@ -141,11 +240,13 @@ local function depot(e)
             and not c.is_protected(p,"") and not c.is_protected(floor,"") then
             c.set_node(p,{name=R.depot})
             c.get_meta(p):set_string("food_key",key)
+            remember(e.food_village,"depots",p)
             return p
         end
     end
 end
 function F.tick(e,dt)
+    reconcile(e)
     if e.role=="violent" or project_world.mode=="biotec" then return end
     e.meal_clock=(e.meal_clock or 0)+dt
     if e.meal_clock>=R.meal_interval then
@@ -273,6 +374,8 @@ function F.work(e,p,dt,stand,move,stop)
         if t.kind=="harvest" and ready(e,t.pos) then
             -- Leave the mycelium alive; the crop regrows without item creation by fiat.
             c.swap_node(t.pos,{name=R.young});e.carried_food=R.yield
+            c.get_meta(t.pos):set_string("farm_last_key",R.stock_key(e))
+            remember(e.food_village,"crops",t.pos)
             e.spores=math.min(R.seed_capacity,e.spores+1)
         elseif t.kind=="plant" and placeable(t.pos,"") then
             local source=R.seed_source(e.spores,F.stock(e))
@@ -280,6 +383,8 @@ function F.work(e,p,dt,stand,move,stop)
                 if source=="spore" then e.spores=e.spores-1 end
                 c.set_node(t.pos,{name=R.young})
                 local m=c.get_meta(t.pos);m:set_int("cultivated",1);m:set_string("farm_owner",R.stock_key(e))
+                -- A planted crop is recorded only after its first real harvest,
+                -- so abstract work cannot exploit an unproven path to it.
             end
         end
         F.pause(e);e.farm_scan=3

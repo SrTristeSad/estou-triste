@@ -79,3 +79,13 @@ assert(R.should_farm(merchant,11) and not R.should_farm(merchant,12))
 merchant.carried_food=2;assert(R.should_farm(merchant,48))
 assert(not R.should_farm({role="guard",food_worker=true},0))
 assert(R.plot_penalty(merchant,{x=-14,y=37,z=-10})<R.plot_penalty(merchant,{x=-6,y=37,z=-10}))
+
+-- Time is bounded and neither a missing farmer nor a missing depot produces food.
+local balance,production,consumption,misses,cycles=R.offline_balance(0,600,4,1,4,true)
+assert(balance==0 and production==20 and consumption==20 and misses==0 and cycles==5)
+balance,production,consumption,misses=R.offline_balance(4,240,3,1,4,false)
+assert(balance==0 and production==0 and consumption==4 and misses==2)
+balance,production=R.offline_balance(0,600,3,0,4,true);assert(balance==0 and production==0)
+balance,production,consumption,misses,cycles=R.offline_balance(0,100000,1,1,2,true)
+assert(cycles==15 and balance<=R.capacity)
+assert(R.offline_balance(5,-120,3,1,4,true)==5)
