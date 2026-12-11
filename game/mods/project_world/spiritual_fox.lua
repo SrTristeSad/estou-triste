@@ -290,16 +290,24 @@ c.register_entity(name,{
         self.role=d.role or profile.role;self.variant=math.max(1,math.min(4,tonumber(d.variant) or profile.variant));self.temper=d.temper or profile.temper
         self.threat=0;self.clock=0;self.wander=0;self.attack=0
         self.spores=math.max(0,math.min(2,tonumber(d.spores) or 2))
+        self.carried_food=math.max(0,math.min(2,math.floor(tonumber(d.carried_food) or 0)))
+        self.food_worker=Food and Food.can_farm(self,S.profile) or false
         self.meal_clock=math.max(0,math.min(119,tonumber(d.meal_clock) or 0))
         self.object:set_armor_groups({fleshy=100})
         self.object:set_acceleration({x=0,y=-9.81,z=0})
         self.form=nil
         set_form(self,d.form=="human" and project_world.mode~="biotec" and room(self.object:get_pos(),"human") and "human" or "fox")
     end,
-    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock}) end,
+    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock,carried_food=self.carried_food}) end,
     on_step=step,
     on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
-    on_death=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
+    on_death=function(self)
+        if self.sword then self.sword:remove();self.sword=nil end
+        local p=self.object:get_pos()
+        if Food and p and (self.carried_food or 0)>0 then
+            c.add_item(p,Food.food.." "..self.carried_food);self.carried_food=0
+        end
+    end,
     on_punch=function(self,p)
         -- A ghost hit must not bypass the direct-visual flight rule.
         if not p or not p:is_player() then return end

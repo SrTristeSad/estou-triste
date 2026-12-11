@@ -56,3 +56,16 @@ b.home.x=250;assert(R.stock_key(a)~=R.stock_key(b))
 assert(R.add(47,2)==48 and R.take(3,2)==1 and R.take(1,2)==nil)
 assert(R.next_stage(R.young)==R.middle and R.next_stage(R.middle)==R.mature and not R.next_stage(R.mature))
 assert(R.soil("mcl_crimson:warped_nylium") and not R.soil("mcl_nether:magma"))
+
+-- Carried food is conserved when the shared reserve is almost full.
+local stock,carried=R.deposit(47,2)
+assert(stock==48 and carried==1)
+stock,carried=R.deposit(48,2);assert(stock==48 and carried==2)
+stock,carried=R.deposit(0,2);assert(stock==2 and carried==0)
+assert(R.can_spread(0,1,false) and R.can_spread(1,3,false))
+assert(not R.can_spread(2,1,false) and not R.can_spread(0,4,false) and not R.can_spread(0,1,true))
+local merchant={role="merchant",resident_id="fox:-10:37:-10",home={x=-10,y=37,z=-10},variant=1}
+assert(R.can_farm(merchant,function(id,slot) assert(id=="fox:-10:37:10" and slot==3);return {role="violent"} end))
+assert(not R.can_farm(merchant,function()return {role="resident"} end))
+assert(R.can_farm({role="resident"},function()error("unused")end))
+assert(not R.can_farm({role="guard"},function()error("unused")end))

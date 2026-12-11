@@ -10,9 +10,8 @@ local function placeable(p,actor)
     return soil(p) and node(p)=="air" and not c.is_protected(p,actor)
         and not c.is_protected(vector.offset(p,0,-1,0),actor)
 end
-local texture="mcl_crimson_warped_wart_block.png^[multiply:#8EC8FF"
 -- Use the project's existing known glowstone texture for all crop geometry.
-texture="mcl_nether_glowstone.png^[multiply:#79AFFF"
+local texture="mcl_nether_glowstone.png^[multiply:#79AFFF"
 local eat=c.item_eat(3)
 c.register_craftitem(R.food,{
     description="Cogumelo espiritual",inventory_image=texture.."^[resize:16x16",
@@ -45,14 +44,77 @@ c.register_abm({label="Crescimento de cogumelos espirituais",nodenames={R.young,
         local next_stage=R.next_stage(n.name)
         if next_stage then c.swap_node(p,{name=next_stage}) end
     end})
+-- Wild mature mushrooms may establish a small patch, not an endless invasion.
+c.register_abm({label="Esporos de cogumelos espirituais",nodenames={R.mature},
+    interval=120,chance=4,catch_up=false,action=function(p)
+        if not soil(p) or c.is_protected(p,"") or c.is_protected(vector.offset(p,0,-1,0),"") then return end
+        local m=c.get_meta(p)
+        local generation=m:get_int("spread_generation")
+        local cultivated=m:get_string("grower")~="" or m:get_int("cultivated")==1
+        local nearby=c.find_nodes_in_area(vector.offset(p,-3,-2,-3),vector.offset(p,3,2,3),{R.young,R.middle,R.mature})
+        if not R.can_spread(generation,#nearby,cultivated) then return end
+        local offsets={{1,0},{-1,0},{0,1},{0,-1},{2,0},{-2,0},{0,2},{0,-2}}
+        local start=math.random(#offsets)
+        for i=0,#offsets-1 do
+            local d=offsets[(start+i-1)%#offsets+1]
+            for _,dy in ipairs({0,1,-1}) do
+                local q=vector.offset(p,d[1],dy,d[2])
+                if placeable(q,"") then
+                    c.set_node(q,{name=R.young})
+                    c.get_meta(q):set_int("spread_generation",generation+1)
+                    return
+                end
+            end
+        end
+    end})
+-- Physical access points share the persistent village reserve. No duplicate
+-- inventory is stored in the nodes and players cannot manufacture stock.
+c.register_node(R.depot,{
+    description="Depósito espiritual de alimentos",
+    tiles={"mcl_crimson_warped_hyphae.png^[multiply:#79AFFF","mcl_crimson_warped_hyphae.png","mcl_nether_glowstone.png^[multiply:#79AFFF"},
+    groups={handy=1,axey=1,not_in_creative_inventory=1},_mcl_hardness=1,
+    drop="",light_source=2,
+    on_rightclick=function(p,n,player)
+        if not player or not player:is_player() then return end
+        local key=c.get_meta(p):get_string("food_key")
+        if key~="" then
+            c.chat_send_player(player:get_player_name(),"Reserva da aldeia: "..storage:get_int(key).."/"..R.capacity.." cogumelos.")
+        end
+    end
+})
 function F.stock(e) return storage:get_int(R.stock_key(e)) end
 function F.take(e,n)
     local left=R.take(F.stock(e),n)
     if left==nil then return false end
     storage:set_int(R.stock_key(e),left);return true
 end
-local function add(e,n)
-    storage:set_int(R.stock_key(e),R.add(F.stock(e),n))
+local function deposit(e)
+    local stock,left=R.deposit(F.stock(e),e.carried_food or 0)
+    storage:set_int(R.stock_key(e),stock)
+    e.carried_food=left
+end
+function F.can_farm(e,profile) return R.can_farm(e,profile) end
+-- Use an unused corner of the existing residence, including old saves.
+-- Never replace structures, player nodes, or protected land.
+local function depot(e)
+    if not R.village_center(e) then return nil end
+    local key=R.stock_key(e)
+    local spots={}
+    for _,d in ipairs({{1,0},{0,1},{0,-1},{1,1},{1,-1}}) do
+        spots[#spots+1]=vector.offset(e.home,d[1],0,d[2])
+    end
+    for _,p in ipairs(spots) do
+        if node(p)==R.depot and c.get_meta(p):get_string("food_key")==key then return p end
+    end
+    for _,p in ipairs(spots) do
+        local floor=vector.offset(p,0,-1,0)
+        if node(p)=="air" and node(floor)=="mcl_crimson:warped_hyphae_wood"
+            and not c.is_protected(p,"") and not c.is_protected(floor,"") then
+            c.set_node(p,{name=R.depot})
+            c.get_meta(p):set_string("food_key",key)
+            return p
+        end
+    end
 end
 function F.tick(e,dt)
     if e.role=="violent" or project_world.mode=="biotec" then return end
@@ -88,7 +150,14 @@ local function choose(e,p,stand,kind)
     local hi=vector.offset(e.home,7,3,7)
     local names=kind=="harvest" and {R.mature} or R.soils
     local best,score
-    for _,v in ipairs(c.find_nodes_in_area(lo,hi,names)) do
+    local nodes=c.find_nodes_in_area(lo,hi,names)
+    table.sort(nodes,function(a,b)return vector.distance(p,a)<vector.distance(p,b) end)
+    -- Limit expensive approach/visibility probes, rotating the scan window
+    -- so an obstruction in the nearest positions cannot starve the search.
+    local count=#nodes
+    local start=count>0 and ((e.farm_cursor or 0)%count) or 0
+    for i=0,math.min(32,count)-1 do
+        local v=nodes[(start+i)%count+1]
         local q=kind=="harvest" and v or vector.offset(v,0,1,0)
         if (kind=="harvest" and ready(e,q)) or (kind=="plant" and accessible(e,q) and placeable(q,"")) then
             local dest,d=approach(e,p,q,stand)
@@ -97,12 +166,32 @@ local function choose(e,p,stand,kind)
             end
         end
     end
+    if not best then e.farm_cursor=start+32 else e.farm_cursor=0 end
     return best
 end
 function F.work(e,p,dt,stand,move,stop)
-    if e.role~="resident" or project_world.mode=="biotec" or F.stock(e)>R.capacity-R.yield then
+    if not e.food_worker or project_world.mode=="biotec" then
         e.farm_task=nil;return false
     end
+    if (e.carried_food or 0)>0 then
+        e.farm_task=nil
+        local stock=F.stock(e)
+        if stock>=R.capacity then return false end
+        local q=depot(e)
+        local dest=q and approach(e,p,q,stand)
+        -- Test-spawned residents have no generated home; their original
+        -- home is a delivery point, not a fabricated village structure.
+        if not q and not R.village_center(e) and stand(e.home,e.form) then dest=e.home end
+        if not dest then return false end
+        if vector.distance(p,dest)<=.65 and (not q or (vector.distance(p,q)<=2
+            and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(q,0,.3,0)))) then
+            stop(e);deposit(e);e.farm_scan=3
+        else move(e,p,dest,1.45,dt) end
+        return true
+    end
+    if F.stock(e)>R.capacity-R.yield then e.farm_task=nil;return false end
+    -- Do not harvest for a village without a usable physical drop-off.
+    if R.village_center(e) and not depot(e) then e.farm_task=nil;return false end
     e.farm_scan=math.max(0,(e.farm_scan or 0)-dt)
     if e.farm_task then
         local t=e.farm_task;t.ttl=t.ttl-dt
@@ -124,9 +213,9 @@ function F.work(e,p,dt,stand,move,stop)
         stop(e)
         if t.kind=="harvest" and ready(e,t.pos) then
             -- Leave the mycelium alive; the crop regrows without item creation by fiat.
-            c.swap_node(t.pos,{name=R.young});add(e,R.yield)
+            c.swap_node(t.pos,{name=R.young});e.carried_food=R.yield
         elseif t.kind=="plant" and e.spores>0 and placeable(t.pos,"") then
-            c.set_node(t.pos,{name=R.young});e.spores=e.spores-1
+            c.set_node(t.pos,{name=R.young});c.get_meta(t.pos):set_int("cultivated",1);e.spores=e.spores-1
         end
         e.farm_task=nil;e.farm_scan=3
     else move(e,p,t.dest,1.45,dt) end

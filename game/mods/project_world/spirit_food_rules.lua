@@ -4,6 +4,8 @@ R.young="project_world:spirit_mushroom_1"
 R.middle="project_world:spirit_mushroom_2"
 R.mature="project_world:spirit_mushroom_3"
 R.food="project_world:spirit_mushroom"
+R.depot="project_world:spirit_food_depot"
+R.spread_limit=2
 R.soils={"mcl_crimson:crimson_nylium","mcl_crimson:warped_nylium","mcl_nether:soul_sand","mcl_nether:netherrack"}
 local soil={}
 for _,n in ipairs(R.soils) do soil[n]=true end
@@ -12,15 +14,34 @@ function R.next_stage(n)
     if n==R.young then return R.middle end
     if n==R.middle then return R.mature end
 end
-function R.stock_key(e)
+function R.village_center(e)
     local h=e.home
-    local slot=e.variant
     local offsets={{-10,-10},{10,-10},{-10,10},{10,10}}
-    local d=offsets[slot]
+    local d=offsets[e.variant]
     if h and d and type(e.resident_id)=="string" and e.resident_id:match("^fox:%-?%d+:%-?%d+:%-?%d+$") then
-        return "spirit_food:village:"..(h.x-d[1])..":"..h.y..":"..(h.z-d[2])
+        return {x=h.x-d[1],y=h.y,z=h.z-d[2]}
     end
+end
+function R.stock_key(e)
+    local h=R.village_center(e)
+    if h then return "spirit_food:village:"..h.x..":"..h.y..":"..h.z end
     return "spirit_food:resident:"..e.resident_id
+end
+function R.deposit(stock,carried)
+    local accepted=math.min(math.max(0,R.capacity-stock),math.max(0,carried))
+    return stock+accepted,carried-accepted
+end
+function R.can_spread(generation,nearby,cultivated)
+    return not cultivated and generation<R.spread_limit and nearby<4
+end
+function R.can_farm(e,profile)
+    if e.role=="resident" then return true end
+    local h=R.village_center(e)
+    if e.role~="merchant" or not h then return false end
+    -- In settlements whose third inhabitant is violent, the merchant
+    -- substitutes for the absent peaceful resident without changing roles.
+    local id="fox:"..(h.x-10)..":"..h.y..":"..(h.z+10)
+    return profile(id,3).role=="violent"
 end
 function R.add(stock,n) return math.min(R.capacity,math.max(0,stock)+n) end
 function R.take(stock,n)
