@@ -17,7 +17,7 @@ local function solid(p)
     return d and d.walkable and (not d.liquidtype or d.liquidtype=="none") and (d.damage_per_second or 0)==0 and n~="mcl_nether:magma"
 end
 local function open(p) return node(p)=="air" end
-local function cell(p) return {x=math.floor(p.x+.5),y=math.floor(p.y+.55),z=math.floor(p.z+.5)} end
+local cell=R.nav_cell
 local function room(p,form)
     local q=cell(p)
     return valid(q) and open(q) and (form=="fox" or open(vector.offset(q,0,1,0)))
@@ -44,7 +44,7 @@ end
 local function set_form(self,form)
     if self.form==form then return end
     self.form=form
-    self.route=nil;self.route_clock=0
+    self.route=nil;self.route_clock=0;self.nav_progress=nil;self.nav_stuck=0
     local d=forms[form]
     self.object:set_properties({mesh=form=="human" and ("project_spirit_human_"..self.variant..".obj") or "project_spirit_fox_refined.obj",collisionbox=d.collisionbox,selectionbox=d.selectionbox,
         textures={"project_spirit_fox_variant_"..self.variant..".png"},nametag=form=="human" and self.resident_name or "",
@@ -67,50 +67,80 @@ local function nearest(self,p,players)
     return near,dist
 end
 local function leash(self) return self.role=="guard" and 14 or R.leash end
+local function safe_path(self,from,goal)
+    local route=c.find_path(from,goal,18,1,1,"A*_noprefetch")
+    if R.safe_route(route,goal,self.home,leash(self),function(q)return stand(q,self.form) end) then
+        return route
+    end
+end
 local function move(self,p,target,speed,dt)
     local from,goal=cell(p),cell(target)
-    if not stand(goal,self.form) then
-        local found
-        for r=1,2 do
-            for dx=-r,r do for dz=-r,r do
-                for _,dy in ipairs({0,-1,1,-2,-3,-4}) do
-                    local q=vector.offset(goal,dx,dy,dz)
-                    if stand(q,self.form) and R.distance(self.home,q)<=leash(self) then found=q;break end
-                end
-                if found then break end
-            end if found then break end end
-            if found then break end
-        end
-        goal=found or cell(self.home)
-    end
+    -- Search only when necessary. An unreachable or airborne target gets
+    -- a bounded set of nearby supported alternatives, never a direct dash.
     self.route_clock=(self.route_clock or 0)-dt
-    if R.distance(from,goal)<.1 then stop(self);return end
-    if self.route_clock<=0 or not self.goal or R.distance(goal,self.goal)>1.5 then
-        self.goal=goal;self.route_clock=1.2
-        self.route=c.find_path(from,goal,18,1,1,"A*_noprefetch")
-        self.route_index=2
-    end
-    local q=self.route and self.route[self.route_index]
-    while q and R.distance(p,q)<.30 do self.route_index=self.route_index+1;q=self.route[self.route_index] end
-    if q then
-        if self.nav_progress and R.distance(p,self.nav_progress)<.12 then
-            self.nav_stuck=(self.nav_stuck or 0)+dt
-        else self.nav_progress=vector.new(p);self.nav_stuck=0 end
-        if self.nav_stuck>=1.5 then
-            self.route=nil;self.route_clock=0;self.nav_stuck=0
-            self.escape_clock=0;self.wander=0;stop(self);return
+    if self.route_clock<=0 or not R.same_cell(goal,self.requested_goal) then
+        self.requested_goal=goal;self.route_clock=1.2
+        self.route=nil;self.route_index=2
+        local candidates={}
+        local function offer(q)
+            if stand(q,self.form) and R.distance(self.home,q)<=leash(self)+1 then
+                candidates[#candidates+1]=q
+            end
         end
-    else self.nav_progress=nil;self.nav_stuck=0 end
-    -- A failed route is cached until the next planning interval. Never
-    -- shortcut an abyss or a wall just because the target is close.
-    if not q then stop(self);return end
-    if not stand(q,self.form) or R.distance(self.home,q)>leash(self)+1 then stop(self);self.route=nil;return end
+        offer(goal)
+        if #candidates==0 then
+            for r=1,2 do
+                for dx=-r,r do for dz=-r,r do
+                    if math.max(math.abs(dx),math.abs(dz))==r then
+                        for _,dy in ipairs({0,-1,1,-2,-3,-4}) do
+                            local q=vector.offset(goal,dx,dy,dz)
+                            if stand(q,self.form) and R.distance(self.home,q)<=leash(self)+1 then
+                                candidates[#candidates+1]=q;break
+                            end
+                        end
+                    end
+                end end
+            end
+            table.sort(candidates,function(a,b)
+                return R.distance(goal,a)+.25*R.distance(from,a)<R.distance(goal,b)+.25*R.distance(from,b)
+            end)
+        end
+        self.goal=nil
+        for i=1,math.min(4,#candidates) do
+            local q=candidates[i]
+            if R.same_cell(from,q) then
+                self.goal=q;self.route={q};self.route_index=1;break
+            end
+            local route=safe_path(self,from,q)
+            if route then self.goal=q;self.route=route;break end
+        end
+    end
+    self.route_index=R.route_index(p,self.route,self.route_index or 2)
+    local q=self.route and self.route[self.route_index]
+    if not q then
+        self.nav_progress=nil;self.nav_stuck=0;stop(self);return
+    end
+    if not stand(q,self.form) or R.distance(self.home,q)>leash(self)+1 then
+        stop(self);self.route=nil;self.route_clock=0;return
+    end
+    -- Compare movement over a window, not one tick at a time.
+    if not self.nav_progress or R.distance(p,self.nav_progress)>=.22 then
+        self.nav_progress=vector.new(p);self.nav_stuck=0
+    else self.nav_stuck=(self.nav_stuck or 0)+dt end
+    if self.nav_stuck>=1.5 then
+        self.route=nil;self.route_clock=0;self.nav_progress=nil;self.nav_stuck=0
+        self.escape_clock=0;self.wander=0;stop(self);return
+    end
     local dx,dz=q.x-p.x,q.z-p.z
     local len=math.sqrt(dx*dx+dz*dz)
-    if len<.15 then stop(self);return end
     local v=self.object:get_velocity() or {y=0}
     local vy=v.y
-    if q.y>from.y and math.abs(vy)<.3 then vy=5.1 end
+    -- Jump only from stable ground, never repeatedly in midair.
+    if q.y>from.y and math.abs(vy)<.3 and stand(from,self.form)
+        and math.abs(p.y-(from.y-.5))<.32 then vy=5.1 end
+    if len<.06 then
+        self.object:set_velocity({x=0,y=vy,z=0});return
+    end
     self.object:set_velocity({x=dx/len*math.min(speed,len/.28),y=vy,z=dz/len*math.min(speed,len/.28)})
     self.object:set_yaw(c.dir_to_yaw({x=dx,y=0,z=dz}))
 end
@@ -133,10 +163,10 @@ local function flee(self,p,threat,dt)
         -- A safe destination is not necessarily reachable across an island.
         for i=1,math.min(3,#ranked) do
             local q=ranked[i].pos
-            local route=c.find_path(origin,q,18,1,1,"A*_noprefetch")
-            if route and #route>1 then
+            local route=safe_path(self,origin,q)
+            if route then
                 self.escape_goal=q;self.route=route;self.route_index=2
-                self.goal=q;self.route_clock=1.2;break
+                self.goal=q;self.requested_goal=cell(q);self.route_clock=1.2;break
             end
         end
     end
@@ -247,7 +277,7 @@ local function step(self,dt)
     self.wander=self.wander-dt
     if self.role=="guard" then
         -- Resume the ordered patrol after investigating or fighting.
-        if self.wander<=0 or not self.dest or R.distance(p,self.dest)<.5 then
+        if self.wander<=0 or not self.dest or R.waypoint_reached(p,cell(self.dest)) then
             self.wander=12
             self.dest,self.patrol_index=R.patrol_point(cell(self.home),self.patrol_index or 0,
                 function(q)return stand(q,self.form) end)

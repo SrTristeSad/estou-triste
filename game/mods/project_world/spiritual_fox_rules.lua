@@ -4,6 +4,33 @@ function R.distance(a,b)
     local x,y,z=b.x-a.x,b.y-a.y,b.z-a.z
     return math.sqrt(x*x+y*y+z*z)
 end
+-- Entity origins are at the feet; pathfinder positions are node centers.
+function R.nav_cell(p)
+    return {x=math.floor(p.x+.5),y=math.floor(p.y+.55),z=math.floor(p.z+.5)}
+end
+function R.same_cell(a,b)
+    return a and b and a.x==b.x and a.y==b.y and a.z==b.z
+end
+function R.waypoint_reached(p,q)
+    local dx,dz=p.x-q.x,p.z-q.z
+    return dx*dx+dz*dz<=.30*.30 and math.abs(p.y-(q.y-.5))<=.30
+end
+function R.route_index(p,route,index)
+    if not route then return index end
+    while route[index] and R.waypoint_reached(p,route[index]) do index=index+1 end
+    return index
+end
+-- Validate the entire route once, and its next cell again before moving.
+-- Native pathfinding may return a path over a hazardous solid floor.
+function R.safe_route(route,goal,home,limit,can_stand)
+    if not route or #route<2 or not R.same_cell(route[#route],goal) then return false end
+    for i=2,#route do
+        local a,b=route[i-1],route[i]
+        if math.abs(a.x-b.x)>1 or math.abs(a.z-b.z)>1 or math.abs(a.y-b.y)>1
+            or R.distance(home,b)>limit+1 or not can_stand(b) then return false end
+    end
+    return true
+end
 function R.form(current,near,threat,room,hostile)
     if hostile or threat or not near or near>R.leave then return "fox" end
     if current=="human" then return "human" end

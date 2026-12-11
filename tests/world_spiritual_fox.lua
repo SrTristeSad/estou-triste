@@ -68,3 +68,25 @@ assert(first.x==4 and first.z==4 and idx==2)
 local second,next_idx=R.patrol_point(home,idx,function()return true end)
 assert(second.x==0 and second.z==6 and next_idx==3)
 assert(not R.patrol_point(home,idx,function()return false end))
+
+-- Movement: the center of a walkable node is half a block above the
+-- entity feet. Advancing to the next node must use horizontal distance
+-- and the expected floor height, not raw three-dimensional distance.
+local q={x=1,y=36,z=0}
+assert(R.same_cell(R.nav_cell({x=1,y=35.5,z=0}),q))
+assert(R.waypoint_reached({x=1.1,y=35.5,z=0},q))
+assert(not R.waypoint_reached({x=1.4,y=35.5,z=0},q))
+assert(not R.waypoint_reached({x=1,y=34.5,z=0},q))
+assert(not R.waypoint_reached({x=1,y=36.5,z=0},q))
+local route={{x=0,y=36,z=0},q,{x=2,y=37,z=0}}
+assert(R.route_index({x=1,y=35.5,z=0},route,2)==3)
+assert(R.route_index({x=2,y=35.5,z=0},route,3)==3)
+assert(R.route_index({x=2,y=36.5,z=0},route,3)==4)
+assert(R.safe_route(route,route[3],home,8,function()return true end))
+assert(not R.safe_route(route,route[3],home,8,function(p)return p.x~=1 end))
+assert(not R.safe_route(route,route[3],home,8,function(p)return p.y~=37 end))
+assert(not R.safe_route(route,q,home,8,function()return true end))
+assert(not R.safe_route({route[1],{x=3,y=36,z=0}},{x=3,y=36,z=0},home,8,function()return true end))
+assert(not R.safe_route({route[1],{x=1,y=34,z=0}},{x=1,y=34,z=0},home,8,function()return true end))
+assert(not R.same_cell(q,{x=2,y=36,z=0}))
+print("Spiritual fox: foot-level waypoint advancement, one-block slopes and safe route validation passed")
