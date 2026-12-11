@@ -153,13 +153,21 @@ local function step(self,dt)
     local target,dist=nearest(self,p,c.get_connected_players())
     local violent=self.role=="violent" or hostile
     local retaliate=self.role=="guard" and self.threat>0
-    if retaliate or self.threat>0 then
-        local attacker=self.attacker and c.get_player_by_name(self.attacker)
-        if attacker and attacker:get_hp()>0 and attacker:get_pos() and R.distance(p,attacker:get_pos())<12 then
-            target=attacker;dist=R.distance(p,attacker:get_pos())
+    local attacker
+    if self.threat>0 and self.attacker then
+        local candidate=c.get_player_by_name(self.attacker)
+        local q=candidate and candidate:get_pos()
+        if q and candidate:get_hp()>0 and valid(q) and R.distance(p,q)<12
+            and not c.is_creative_enabled(candidate:get_player_name())
+            and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(q,0,.8,0)) then
+            attacker=candidate
         end
     end
-    self.ghost_memory_time=math.max(0,(self.ghost_memory_time or 0)-dt)
+    -- An unrelated nearby player must not become a revenge target.
+    if not violent and self.threat>0 then
+        target=attacker;dist=attacker and R.distance(p,attacker:get_pos()) or math.huge
+    end
+    self.ghost_memory_time=R.fear_time(self.role,hostile,self.ghost_memory_time,dt,nil)
     self.warn_clock=math.max(0,(self.warn_clock or 0)-dt)
     local warning=self.ghost_warning
     if warning and warning.expires<=c.get_us_time() then self.ghost_warning=nil;warning=nil end
@@ -199,7 +207,7 @@ local function step(self,dt)
             else move(self,p,q,2.6,dt) end
             return
         elseif gd<=6 and self.role~="violent" then
-            self.ghost_memory=vector.new(q);self.ghost_memory_time=5
+            self.ghost_memory=vector.new(q);self.ghost_memory_time=R.fear_time(self.role,hostile,self.ghost_memory_time,0,gd)
             set_form(self,"fox");flee(self,p,q,dt);return
         end
     end
@@ -232,9 +240,20 @@ local function step(self,dt)
     end
     self.escape_goal=nil;self.escape_threat=nil;self.escape_clock=0
     self.wander=self.wander-dt
-    if self.wander<=0 or not self.dest or (self.role=="guard" and R.distance(p,self.dest)<.5) then
+    if self.role=="guard" then
+        -- Resume the ordered patrol after investigating or fighting.
+        if self.wander<=0 or not self.dest or R.distance(p,self.dest)<.5 then
+            self.wander=12
+            self.dest,self.patrol_index=R.patrol_point(cell(self.home),self.patrol_index or 0,
+                function(q)return stand(q,self.form) end)
+            self.dest=self.dest or self.home
+            self.route=nil;self.route_clock=0
+        end
+        move(self,p,self.dest,2,dt);return
+    end
+    if self.wander<=0 or not self.dest then
         self.wander=4+math.random()*5
-        local radius=self.role=="guard" and 8 or self.role=="resident" and 6 or 3
+        local radius=self.role=="resident" and 6 or 3
         self.dest=nil
         for i=1,10 do
             local q=vector.offset(self.home,math.random(-radius,radius),0,math.random(-radius,radius))
@@ -243,7 +262,7 @@ local function step(self,dt)
         self.dest=self.dest or self.home
         self.route=nil;self.route_clock=0
     end
-    move(self,p,self.dest,self.role=="guard" and 2 or 1.45,dt)
+    move(self,p,self.dest,1.45,dt)
 end
 local names={"Aki","Haru","Sora","Yuki","Ren","Nami"}
 local function next_id()
@@ -276,7 +295,12 @@ c.register_entity(name,{
     on_step=step,
     on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
     on_death=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
-    on_punch=function(self,p) self.threat=10;self.attacker=p and p:is_player() and p:get_player_name() or nil;if self.role~="guard" then set_form(self,"fox") end end,
+    on_punch=function(self,p)
+        -- A ghost hit must not bypass the direct-visual flight rule.
+        if not p or not p:is_player() then return end
+        self.threat=10;self.attacker=p:get_player_name()
+        if self.role~="guard" then set_form(self,"fox") end
+    end,
     on_rightclick=function(self,p)
         if self.form=="human" and project_world.mode~="biotec" and p and p:is_player() then
             S.interact(p,self)

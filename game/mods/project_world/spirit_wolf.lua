@@ -111,19 +111,23 @@ local function step(self,dt)
     elseif self.owner~="" then
         self.object:set_velocity(zero);animate(self,"sit");return
     elseif project_world.mode=="biotec" then
-        local distance=12
-        local victim
+        local candidates={}
         for _,other in ipairs(c.get_connected_players()) do
             local q=other:get_pos()
-            if q and other:get_hp()>0 and not c.is_creative_enabled(other:get_player_name()) then
+            if q and other:get_hp()>0 and A.infernal(q.y) and not c.is_creative_enabled(other:get_player_name()) then
                 local d=vector.distance(p,q)
-                if d<distance and not c.is_protected(q,"") and c.line_of_sight(p,q) then
-                    target=q;distance=d;victim=other
+                if d<12 and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.4,0),vector.offset(q,0,.8,0)) then
+                    candidates[#candidates+1]={actor=other,pos=q,distance=d}
                 end
             end
         end
-        if victim and distance<1.8 and self.attack>=2 then
-            victim:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,target));self.attack=0
+        local prey=R.choose_prey(candidates,self.prey)
+        self.prey=prey and prey.actor or nil
+        if prey then
+            target=prey.pos
+            if prey.distance<1.8 and self.attack>=2 then
+                prey.actor:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,target));self.attack=0
+            end
         end
     else
         self.wander=self.wander+elapsed
