@@ -31,6 +31,22 @@ function R.safe_route(route,goal,home,limit,can_stand)
     end
     return true
 end
+-- Non-solid vegetation is traversable, unlike liquids, fire and unloaded cells.
+function R.passable(n,def)
+    if n=="air" then return true end
+    if not n or n=="ignore" or not def or def.walkable~=false then return false end
+    local groups=def.groups or {}
+    return (not def.liquidtype or def.liquidtype=="none")
+        and (def.damage_per_second or 0)<=0 and (def.drowning or 0)<=0
+        and (groups.fire or 0)<=0 and (groups.igniter or 0)<=0
+end
+function R.grounded(p,q)
+    return math.abs(p.y-(q.y-.5))<.32
+end
+function R.can_notice_ghost(role,distance,home_distance,limit)
+    if role=="guard" then return distance<12 and home_distance<=limit end
+    return role~="violent" and distance<=6
+end
 function R.form(current,near,threat,room,hostile)
     if hostile or threat or not near or near>R.leave then return "fox" end
     if current=="human" then return "human" end

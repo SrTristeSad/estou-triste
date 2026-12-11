@@ -17,10 +17,14 @@ local function solid(p)
     return d and d.walkable and (not d.liquidtype or d.liquidtype=="none") and (d.damage_per_second or 0)==0 and n~="mcl_nether:magma"
 end
 local function open(p) return node(p)=="air" end
+local function passable(p)
+    local n=node(p)
+    return R.passable(n,n and c.registered_nodes[n])
+end
 local cell=R.nav_cell
 local function room(p,form)
     local q=cell(p)
-    return valid(q) and open(q) and (form=="fox" or open(vector.offset(q,0,1,0)))
+    return valid(q) and passable(q) and (form=="fox" or passable(vector.offset(q,0,1,0)))
 end
 local function stand(p,form)
     local q=cell(p)
@@ -78,7 +82,14 @@ local function move(self,p,target,speed,dt)
     -- Search only when necessary. An unreachable or airborne target gets
     -- a bounded set of nearby supported alternatives, never a direct dash.
     self.route_clock=(self.route_clock or 0)-dt
-    if self.route_clock<=0 or not R.same_cell(goal,self.requested_goal) then
+    local changed=not R.same_cell(goal,self.requested_goal)
+    -- Keep an established route through a jump. Replan failed routes only
+    -- on supported ground; a temporarily airborne start is not a dead end.
+    if changed or (not self.route and self.route_clock<=0) then
+        if not stand(from,self.form) or not R.grounded(p,from) then
+            if changed then self.route=nil;self.requested_goal=nil;stop(self) end
+            return
+        end
         self.requested_goal=goal;self.route_clock=1.2
         self.route=nil;self.route_index=2
         local candidates={}
@@ -118,6 +129,11 @@ local function move(self,p,target,speed,dt)
     self.route_index=R.route_index(p,self.route,self.route_index or 2)
     local q=self.route and self.route[self.route_index]
     if not q then
+        -- A completed route stays complete, unless knockback or another
+        -- action displaced the resident from its destination.
+        if self.route and self.goal and not R.waypoint_reached(p,self.goal) then
+            self.route=nil;self.route_clock=0
+        end
         self.nav_progress=nil;self.nav_stuck=0;stop(self);return
     end
     if not stand(q,self.form) or R.distance(self.home,q)>leash(self)+1 then
@@ -137,7 +153,7 @@ local function move(self,p,target,speed,dt)
     local vy=v.y
     -- Jump only from stable ground, never repeatedly in midair.
     if q.y>from.y and math.abs(vy)<.3 and stand(from,self.form)
-        and math.abs(p.y-(from.y-.5))<.32 then vy=5.1 end
+        and R.grounded(p,from) then vy=5.1 end
     if len<.06 then
         self.object:set_velocity({x=0,y=vy,z=0});return
     end
@@ -213,7 +229,8 @@ local function step(self,dt)
         local e=obj:get_luaentity();local q=obj:get_pos()
         if e and e.name=="project_world:weeping_ghost" and q and obj:get_hp()>0 then
             local d=R.distance(p,q)
-            if d<gd and R.distance(self.home,q)<=leash(self) and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then ghost=obj;gd=d end
+            if d<gd and R.can_notice_ghost(self.role,d,R.distance(self.home,q),leash(self))
+                and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then ghost=obj;gd=d end
         end
     end
     if ghost and not hostile then
@@ -239,7 +256,7 @@ local function step(self,dt)
             return
         elseif gd<=6 and self.role~="violent" then
             self.ghost_memory=vector.new(q);self.ghost_memory_time=R.fear_time(self.role,hostile,self.ghost_memory_time,0,gd)
-            if Food then Food.pause(self) end
+            if Food then Food.interrupt(self) end
             set_form(self,"fox");flee(self,p,q,dt);return
         end
     end
@@ -251,7 +268,7 @@ local function step(self,dt)
     -- Flee only after personally seeing a ghost. Memory can extend an
     -- existing escape, but a warning alone never frightens a civilian.
     if frightened and self.ghost_memory then
-        if Food then Food.pause(self) end
+        if Food then Food.interrupt(self) end
         set_form(self,"fox");flee(self,p,self.ghost_memory,dt);return
     end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
@@ -267,11 +284,15 @@ local function step(self,dt)
         end
     elseif self.threat>0 and target then
         local q=target:get_pos()
-        if Food then Food.pause(self) end
+        if Food then Food.interrupt(self) end
         flee(self,p,q,dt);return
     elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
-        if Food then Food.pause(self) end
+        if Food then Food.interrupt(self) end
         stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
+    end
+    if self.escape_goal or self.escape_threat then
+        -- Never reuse an escape route as a subsequent farm/patrol route.
+        self.route=nil;self.route_clock=0;self.nav_progress=nil;self.nav_stuck=0
     end
     self.escape_goal=nil;self.escape_threat=nil;self.escape_clock=0
     self.wander=self.wander-dt
@@ -352,6 +373,7 @@ c.register_entity(name,{
         -- A ghost hit must not bypass the direct-visual flight rule.
         if not p or not p:is_player() then return end
         self.threat=10;self.attacker=p:get_player_name()
+        if Food then Food.interrupt(self) end
         if self.role~="guard" then set_form(self,"fox") end
     end,
     on_rightclick=function(self,p)

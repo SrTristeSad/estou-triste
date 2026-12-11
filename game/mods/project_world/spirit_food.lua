@@ -43,6 +43,17 @@ function F.pause(e)
     if t and claims[poskey(t.pos)]==t then claims[poskey(t.pos)]=nil end
     e.farm_task=nil
 end
+-- Emergency interruptions release the crop and reset the delivery timer,
+-- but never clear carried food or cooldowns for genuinely blocked routes.
+function F.interrupt(e)
+    local had_task=e.farm_task~=nil or e.delivery_goal~=nil
+    F.pause(e)
+    e.delivery_goal=nil;e.delivery_elapsed=0
+    if had_task then
+        e.farm_scan=0;e.route=nil;e.route_clock=0
+        e.nav_progress=nil;e.nav_stuck=0
+    end
+end
 local function claim(e,t)
     t.owner=e.resident_id;t.expires=c.get_us_time()+4000000
     claims[poskey(t.pos)]=t

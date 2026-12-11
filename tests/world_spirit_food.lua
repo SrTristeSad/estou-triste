@@ -157,3 +157,13 @@ assert(F.work(farmer,p,.25,stand,stationary,stop))
 assert(farmer.delivery_goal~=first)
 F.detach(farmer,false)
 print("Spirit food: conservation statistics, reserve sales and alternate delivery routes passed")
+
+-- Interrupted delivery retains real food and restarts its own timer.
+local interrupted={resident_id="test:interrupt",carried_food=2,delivery_goal="x",
+ delivery_elapsed=14,farm_scan=4,route={{x=0,y=0,z=0}},route_clock=1,nav_stuck=1}
+F.interrupt(interrupted)
+assert(interrupted.carried_food==2 and interrupted.delivery_goal==nil and interrupted.delivery_elapsed==0)
+assert(interrupted.farm_scan==0 and interrupted.route==nil and interrupted.route_clock==0)
+assert(interrupted.nav_stuck==0)
+F.interrupt(interrupted);assert(interrupted.carried_food==2)
+print("Spirit food: emergency delivery interruption preserves cargo passed")
