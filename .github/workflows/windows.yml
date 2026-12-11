@@ -30,6 +30,7 @@ jobs:
       - run: lua5.1 tests/world_weeping_ghost.lua
       - run: lua5.1 tests/world_spiritual_fox.lua
       - run: lua5.1 tests/world_infernal_v8.lua
+      - run: lua5.1 tests/world_infernal_v9.lua
       - run: lua5.1 tests/world_fox_society.lua
       - run: lua5.1 tests/world_creative_creatures.lua
       - run: lua5.1 tests/world_geology.lua

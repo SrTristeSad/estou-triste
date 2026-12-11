@@ -47,6 +47,21 @@ local function step(self,dt)
             if s then players[#players+1]=s end
         end
     end
+    -- Nearby residents are prey, not observers: the player gaze rule is unchanged.
+    self.resident_scan=(self.resident_scan or 0)-dt
+    if self.resident_scan<=0 then
+        self.resident_scan=.5;self.residents={}
+        for _,obj in ipairs(c.get_objects_inside_radius(p,16)) do
+            local e=obj:get_luaentity()
+            if e and e.name=="project_world:spiritual_fox" then self.residents[#self.residents+1]=obj end
+        end
+    end
+    for _,obj in ipairs(self.residents or {}) do
+        local q=obj:get_pos()
+        if q and obj:get_hp()>0 and eligible(q) and not c.is_protected(q,"") then
+            players[#players+1]={eye=vector.offset(q,0,.7,0),look=zero,observer=false,alive=true,attackable=true,player=obj}
+        end
+    end
     local center=vector.offset(p,0,.7,0)
     local action,target=R.decide(center,vector.offset(self.home,0,.7,0),players,visible)
     self.frozen=action=="freeze"
@@ -94,7 +109,7 @@ c.register_entity(name,{
     end,
 })
 local ground={["mcl_nether:netherrack"]=true,["mcl_nether:soul_sand"]=true,
-    ["mcl_blackstone:blackstone"]=true,["mcl_blackstone:basalt"]=true,
+    ["mcl_blackstone:blackstone"]=true,["mcl_blackstone:blackstone_polished"]=true,["mcl_blackstone:blackstone_brick_polished"]=true,["mcl_blackstone:basalt"]=true,
     ["mcl_crimson:crimson_nylium"]=true,["mcl_crimson:warped_nylium"]=true}
 local function site(p)
     if not eligible(p) or not eligible(vector.offset(p,0,1,0)) then return false end

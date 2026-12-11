@@ -10,7 +10,8 @@ assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use sin
 local creative=config:get_bool("creative",mode=="creative")
 if mode=="creative" then mode="survival" end
 local generation=config:get("generation_version")
-local infernal_v8=generation=="8"
+local infernal_v9=generation=="9"
+local infernal_v8=generation=="8" or infernal_v9
 local fox_world=generation=="7" or infernal_v8
 local lakes=infernal_v8 and dofile(path.."/infernal_lakes.lua") or nil
 local organic=generation=="6" or fox_world
@@ -87,7 +88,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
     end
     for _,a in ipairs(G.intersections(seed,mode,lo,hi,biomes~=nil,infernal_v8)) do
         if lakes then lakes.prepare(G,a,seed) end
-        if villages then villages.prepare(G,a,seed) end
+        if villages then villages.prepare(G,a,seed,infernal_v9) end
         if biomes then biomes.prepare(G,a,seed) end
         if natural_water then fragments.prepare(G,a,seed) end
         if caves then caves.prepare(G,a,seed) end

@@ -26,6 +26,21 @@ local function stand(p,form)
     local q=cell(p)
     return room(q,form) and solid(vector.offset(q,0,-1,0)) and not c.is_protected(q,"")
 end
+local sword_entity="project_world:guard_sword_visual"
+c.register_entity(sword_entity,{
+    initial_properties={physical=false,pointable=false,collide_with_objects=false,static_save=false,visual="wielditem",
+        wield_item="project_world:spirit_sword",textures={"project_world:spirit_sword"},visual_size={x=.45,y=.45},glow=4},
+    on_step=function(self,dt) if not self.object:get_attach() then self.object:remove() end end,
+})
+local function sword_visual(self)
+    if self.role=="guard" and self.form=="human" then
+        if self.sword and self.sword:get_pos() then return end
+        local pos=self.object:get_pos()
+        if not pos then return end
+        self.sword=c.add_entity(pos,sword_entity)
+        if self.sword then self.sword:set_attach(self.object,"",{x=3.1,y=7.5,z=-1},{x=0,y=0,z=-35}) end
+    elseif self.sword then self.sword:remove();self.sword=nil end
+end
 local function set_form(self,form)
     if self.form==form then return end
     self.form=form
@@ -34,6 +49,7 @@ local function set_form(self,form)
     self.object:set_properties({mesh=form=="human" and ("project_spirit_human_"..self.variant..".obj") or "project_spirit_fox_refined.obj",collisionbox=d.collisionbox,selectionbox=d.selectionbox,
         textures={"project_spirit_fox_variant_"..self.variant..".png"},nametag=form=="human" and self.resident_name or "",
         nametag_color="#E6D3B4"})
+    sword_visual(self)
 end
 local function stop(self)
     local v=self.object:get_velocity() or {y=0}
@@ -50,6 +66,7 @@ local function nearest(self,p,players)
     end
     return near,dist
 end
+local function leash(self) return self.role=="guard" and 14 or R.leash end
 local function move(self,p,target,speed,dt)
     local from,goal=cell(p),cell(target)
     if not stand(goal,self.form) then
@@ -57,7 +74,7 @@ local function move(self,p,target,speed,dt)
         for r=1,2 do
             for dx=-r,r do for dz=-r,r do
                 local q=vector.offset(goal,dx,0,dz)
-                if stand(q,self.form) and R.distance(self.home,q)<=R.leash then found=q;break end
+                if stand(q,self.form) and R.distance(self.home,q)<=leash(self) then found=q;break end
             end if found then break end end
             if found then break end
         end
@@ -76,7 +93,7 @@ local function move(self,p,target,speed,dt)
         local d=vector.direction(p,goal)
         q=cell(vector.offset(p,d.x*.75,0,d.z*.75))
     end
-    if not stand(q,self.form) or R.distance(self.home,q)>R.leash+1 then stop(self);self.route=nil;return end
+    if not stand(q,self.form) or R.distance(self.home,q)>leash(self)+1 then stop(self);self.route=nil;return end
     local dx,dz=q.x-p.x,q.z-p.z
     local len=math.sqrt(dx*dx+dz*dz)
     if len<.15 then stop(self);return end
@@ -106,9 +123,34 @@ local function step(self,dt)
     local form=hostile and "fox" or (room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
     if self.role=="resident" and not target and self.temper==1 then form="fox" end
     set_form(self,form)
+    -- A guard prioritises ghosts over its routine. Civilians retreat from them.
+    local ghost,gd=nil,12
+    for _,obj in ipairs(c.get_objects_inside_radius(p,12)) do
+        local e=obj:get_luaentity();local q=obj:get_pos()
+        if e and e.name=="project_world:weeping_ghost" and q and obj:get_hp()>0 then
+            local d=R.distance(p,q)
+            if d<gd and R.distance(self.home,q)<=leash(self) and c.line_of_sight(vector.offset(p,0,.7,0),vector.offset(q,0,.7,0)) then ghost=obj;gd=d end
+        end
+    end
+    if ghost and not hostile then
+        local q=ghost:get_pos()
+        if self.role=="guard" then
+            if self.form=="human" and gd<=2 and not c.is_protected(q,"") then
+                stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,q)))
+                if self.attack<=0 then
+                    ghost:punch(self.object,1,{full_punch_interval=.8,damage_groups={fleshy=8}},vector.direction(p,q));self.attack=1.1
+                end
+            else move(self,p,q,2.6,dt) end
+            return
+        elseif gd<=6 and self.role~="violent" then
+            local away=vector.direction(q,p);local dest=cell(vector.offset(p,away.x*4,0,away.z*4))
+            if R.distance(self.home,dest)>leash(self) then dest=self.home end
+            set_form(self,"fox");move(self,p,dest,2.6,dt);return
+        end
+    end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
         local q=target:get_pos()
-        if R.distance(self.home,q)<=R.leash and not c.is_protected(q,"") then
+        if R.distance(self.home,q)<=leash(self) and not c.is_protected(q,"") then
             if dist<=1.65 and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(q,0,.8,0)) then
                 stop(self)
                 if self.attack<=0 then
@@ -121,7 +163,7 @@ local function step(self,dt)
         local q=target:get_pos()
         local away=vector.direction(q,p)
         local dest=cell(vector.offset(p,away.x*5,0,away.z*5))
-        if R.distance(self.home,dest)>R.leash then dest=self.home end
+        if R.distance(self.home,dest)>leash(self) then dest=self.home end
         move(self,p,dest,3,dt);return
     elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
         stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
@@ -169,6 +211,8 @@ c.register_entity(name,{
     end,
     get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper}) end,
     on_step=step,
+    on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
+    on_death=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
     on_punch=function(self,p) self.threat=10;self.attacker=p and p:is_player() and p:get_player_name() or nil;if self.role~="guard" then set_form(self,"fox") end end,
     on_rightclick=function(self,p)
         if self.form=="human" and project_world.mode~="biotec" and p and p:is_player() then
@@ -192,7 +236,7 @@ c.register_abm({label="Moradores das aldeias espirituais",nodenames={marker},int
         if storage:get_int(id)==1 then c.remove_node(p);return end
         c.remove_node(p)
         local obj=c.add_entity(p,name,c.serialize({id=id,home=p,form="fox",slot=n and n.param2}))
-        if obj then storage:set_int(id,1) else c.set_node(p,{name=marker}) end
+        if obj then storage:set_int(id,1) else c.set_node(p,{name=marker,param2=n and n.param2 or 0}) end
     end})
 c.register_craftitem("project_world:spiritual_fox_egg",{
     description="Ovo de teste - Raposa espiritual",inventory_image="project_spirit_fox_atlas.png",stack_max=1,

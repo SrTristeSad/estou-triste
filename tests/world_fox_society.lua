@@ -18,7 +18,7 @@ end
 local S=assert(loadfile("game/mods/project_world/fox_society.lua"))({})
 local roles={}
 for i=1,4 do local p=S.profile("village:"..i,i);assert(p.variant==i);roles[p.role]=true end
-assert(roles.merchant and roles.quest and roles.resident and (roles.guard or roles.violent))
+assert(roles.merchant and roles.quest and (roles.resident or roles.violent) and roles.guard)
 local money="project_world:spirit_shard"
 local stock={[money]=30}
 local meta={}

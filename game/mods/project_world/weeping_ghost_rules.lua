@@ -22,7 +22,7 @@ function R.decide(pos,home,players,visible)
     local watched=false
     for _,p in ipairs(players) do
         if p.alive then
-            if R.sees(p.eye,p.look,pos,visible) then watched=true end
+            if p.observer~=false and R.sees(p.eye,p.look,pos,visible) then watched=true end
             local d=R.distance(pos,p.eye)
             if p.attackable and d<best and R.distance(home,p.eye)<=R.leash then
                 target=p;best=d
