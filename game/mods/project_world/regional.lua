@@ -98,7 +98,9 @@ function M.decorate(seed,G,a,set)
                         local px,pz=x+d[1],z+d[2]
                         local _,pt=M.column(G,a,px,pz)
                         if pt and M.material(seed,a,px,pt,pz,pt,"") == C..forest(seed,a,px,pz).."_nylium" then
-                            set(px,pt+1,pz,C..forest(seed,a,px,pz).."_roots")
+                            -- Some natural ground flora is edible. No new terrain or island type.
+                            local edible=hash(key(seed,a,px,pz)..":food")%3==0
+                            set(px,pt+1,pz,edible and "project_world:spirit_mushroom_3" or C..forest(seed,a,px,pz).."_roots")
                         end
                     end
                     -- A low luminous mineral cluster on a separate dry column.

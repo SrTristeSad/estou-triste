@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- One persistent entity in two forms; no delete/recreate during transformation.
-local A,R,storage,S=...
+local A,R,storage,S,Food=...
 local c=core
 local name="project_world:spiritual_fox"
 local marker="project_world:fox_resident_marker"
@@ -149,6 +149,7 @@ local function step(self,dt)
     self.clock=self.clock+dt;self.threat=math.max(0,self.threat-dt);self.attack=math.max(0,self.attack-dt)
     if self.clock<R.interval then return end
     dt=self.clock;self.clock=0
+    if Food then Food.tick(self,dt) end
     local hostile=project_world.mode=="biotec"
     local target,dist=nearest(self,p,c.get_connected_players())
     local violent=self.role=="violent" or hostile
@@ -251,6 +252,8 @@ local function step(self,dt)
         end
         move(self,p,self.dest,2,dt);return
     end
+    -- Threat and interaction branches above always have priority over work.
+    if Food and Food.work(self,p,dt,stand,move,stop) then return end
     if self.wander<=0 or not self.dest then
         self.wander=4+math.random()*5
         local radius=self.role=="resident" and 6 or 3
@@ -286,12 +289,14 @@ c.register_entity(name,{
         local profile=S.profile(self.resident_id,d.slot)
         self.role=d.role or profile.role;self.variant=math.max(1,math.min(4,tonumber(d.variant) or profile.variant));self.temper=d.temper or profile.temper
         self.threat=0;self.clock=0;self.wander=0;self.attack=0
+        self.spores=math.max(0,math.min(2,tonumber(d.spores) or 2))
+        self.meal_clock=math.max(0,math.min(119,tonumber(d.meal_clock) or 0))
         self.object:set_armor_groups({fleshy=100})
         self.object:set_acceleration({x=0,y=-9.81,z=0})
         self.form=nil
         set_form(self,d.form=="human" and project_world.mode~="biotec" and room(self.object:get_pos(),"human") and "human" or "fox")
     end,
-    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper}) end,
+    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock}) end,
     on_step=step,
     on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
     on_death=function(self) if self.sword then self.sword:remove();self.sword=nil end end,

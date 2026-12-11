@@ -47,3 +47,12 @@ handlers.receive(p,"project_world:fox_society",{deliver=true});assert(stock[mone
 e.role="resident";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
 e.role="merchant";project_world.mode="biotec";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
 print("Fox society: distinct professions and looks, trade, rollback, persistent one-time quest rewards, BioTec restriction passed")
+
+local R=dofile("game/mods/project_world/spirit_food_rules.lua")
+local a={resident_id="fox:-10:37:-10",home={x=-10,y=37,z=-10},variant=1}
+local b={resident_id="fox:10:37:10",home={x=10,y=37,z=10},variant=4}
+assert(R.stock_key(a)==R.stock_key(b))
+b.home.x=250;assert(R.stock_key(a)~=R.stock_key(b))
+assert(R.add(47,2)==48 and R.take(3,2)==1 and R.take(1,2)==nil)
+assert(R.next_stage(R.young)==R.middle and R.next_stage(R.middle)==R.mature and not R.next_stage(R.mature))
+assert(R.soil("mcl_crimson:warped_nylium") and not R.soil("mcl_nether:magma"))

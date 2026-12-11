@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
-local storage=...
+local storage,Food=...
 local c=core
 local S={}
 local prefix="project_world:"
@@ -36,6 +36,7 @@ local jobs={
     {need=8,reward={prefix.."chestplate_spiritual",prefix.."leggings_spiritual"},text="Traga 8 fragmentos para completar sua armadura espiritual."},
 }
 local trades={{need=1,reward={fruit.." 3"},text="3 frutas espirituais"},{need=2,reward={block.." 4"},text="4 blocos espirituais"}}
+if Food then trades[3]={need=1,reward={Food.food.." 2"},text="2 cogumelos espirituais",food=2} end
 S.roles={"merchant","quest","resident","guard","violent"}
 S.labels={merchant="Comerciante",quest="Ancião",resident="Morador",guard="Guarda",violent="Arisco"}
 function S.hash(s)
@@ -84,7 +85,9 @@ local function show(p,e,status)
         for i,offer in ipairs(trades) do
             local y=1.8+(i-1)*1.2
             f[#f+1]="item_image[.5,"..y..";.8,.8;"..offer.reward[1].."]"
-            f[#f+1]="button[1.5,"..y..";9,.8;buy_"..i..";"..F(offer.text.." - "..offer.need.." fragmento(s)").."]"
+            local text=offer.text.." - "..offer.need.." fragmento(s)"
+            if offer.food then text=text.." (estoque: "..Food.stock(e)..")" end
+            f[#f+1]="button[1.5,"..y..";9,.8;buy_"..i..";"..F(text).."]"
         end
     elseif role=="quest" then
         local n=stage(p,e);local offer=jobs[n]
@@ -108,10 +111,15 @@ c.register_on_player_receive_fields(function(p,form,fields)
     local offer
     local n
     if e.role=="merchant" then
-        if fields.buy_1 then offer=trades[1] elseif fields.buy_2 then offer=trades[2] end
+        if fields.buy_1 then offer=trades[1] elseif fields.buy_2 then offer=trades[2] elseif fields.buy_3 then offer=trades[3] end
     elseif e.role=="quest" and fields.deliver then n=stage(p,e);offer=jobs[n] end
     if offer then
-        local err=exchange(p,offer)
+        local err
+        if offer.food and Food.stock(e)<offer.food then err="Não temos cogumelos suficientes."
+        else
+            err=exchange(p,offer)
+            if not err and offer.food then Food.take(e,offer.food) end
+        end
         if not err and n then p:get_meta():set_int(key(e),n) end
         show(p,e,err or "Concluído!")
     end
