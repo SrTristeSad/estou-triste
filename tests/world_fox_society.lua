@@ -1,0 +1,49 @@
+-- Exercise the real society callbacks against a mock inventory and player.
+local defs,handlers={},{}
+core={register_craftitem=function(n,d)defs[n]=d end,register_node=function(n,d)defs[n]=d end,
+ register_tool=function(n,d)defs[n]=d end,override_item=function(n,d)assert(defs[n]);for k,v in pairs(d)do defs[n][k]=v end end,
+ item_eat=function()return function()end end,formspec_escape=function(s)return s end,
+ register_on_player_receive_fields=function(f)handlers.receive=f end,register_on_leaveplayer=function(f)handlers.leave=f end,
+ show_formspec=function(_,_,s)handlers.form=s end,line_of_sight=function()return true end}
+mcl_armor={elements={head={name="helmet"},torso={name="chestplate"},legs={name="leggings"},feet={name="boots"}},
+ register_set=function(d)for _,e in pairs(mcl_armor.elements)do defs["project_world:"..e.name.."_"..d.name]={}end end}
+vector={offset=function(p,x,y,z)return{x=p.x+x,y=p.y+y,z=p.z+z}end,
+ distance=function(a,b)return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2)end}
+project_world={mode="survival"}
+function ItemStack(s)
+ local n,q=s:match("^(%S+)%s*(%d*)$")
+ q=tonumber(q) or 1
+ return {name=n,count=q,get_count=function(self)return self.count end,is_empty=function(self)return self.count==0 end}
+end
+local S=assert(loadfile("game/mods/project_world/fox_society.lua"))({})
+local roles={}
+for i=1,4 do local p=S.profile("village:"..i,i);assert(p.variant==i);roles[p.role]=true end
+assert(roles.merchant and roles.quest and roles.resident and (roles.guard or roles.violent))
+local money="project_world:spirit_shard"
+local stock={[money]=30}
+local meta={}
+local fail=false
+local inv={contains_item=function(_,_,s)return(stock[s.name] or 0)>=s.count end,
+ get_list=function()local t={};for k,v in pairs(stock)do t[k]=v end;return t end,
+ set_list=function(_,_,t)stock=t end,
+ remove_item=function(_,_,s)local n=math.min(s.count,stock[s.name] or 0);stock[s.name]=(stock[s.name] or 0)-n;return ItemStack(s.name.." "..n)end,
+ add_item=function(_,_,s)if fail then return s end;stock[s.name]=(stock[s.name] or 0)+s.count;return ItemStack(s.name.." 0")end}
+local p={get_player_name=function()return"Tester"end,get_hp=function()return 20 end,
+ get_pos=function()return{x=0,y=1,z=0}end,get_inventory=function()return inv end,
+ get_meta=function()return{get_int=function(_,k)return meta[k] or 0 end,set_int=function(_,k,v)meta[k]=v end}end}
+local e={role="merchant",resident_name="Aki",resident_id="fox:1",form="human",threat=0}
+e.object={get_pos=function()return{x=1,y=1,z=0}end,get_luaentity=function()return e end}
+S.interact(p,e);assert(handlers.form:find("Comerciante",1,true))
+handlers.receive(p,"project_world:fox_society",{buy_1=true})
+assert(stock[money]==29 and stock["project_world:spirit_fruit"]==3)
+fail=true;handlers.receive(p,"project_world:fox_society",{buy_2=true})
+assert(stock[money]==29 and not stock["project_world:spirit_block"])
+fail=false
+e.role="quest";S.interact(p,e)
+for i=1,3 do handlers.receive(p,"project_world:fox_society",{deliver=true}) end
+assert(stock[money]==11 and stock["project_world:spirit_sword"]==1)
+for _,name in ipairs({"helmet","chestplate","leggings","boots"})do assert(stock["project_world:"..name.."_spiritual"]==1)end
+handlers.receive(p,"project_world:fox_society",{deliver=true});assert(stock[money]==11)
+e.role="resident";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
+e.role="merchant";project_world.mode="biotec";handlers.receive(p,"project_world:fox_society",{buy_1=true});assert(stock[money]==11)
+print("Fox society: distinct professions and looks, trade, rollback, persistent one-time quest rewards, BioTec restriction passed")

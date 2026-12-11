@@ -44,7 +44,7 @@ end
 function S.profile(id,slot)
     local h=S.hash(id)
     local role=({[1]="merchant",[2]="quest",[3]="resident",[4]=h%3==0 and "violent" or "guard"})[slot] or S.roles[h%#S.roles+1]
-    return {role=role,variant=h%4+1,temper=h%3+1}
+    return {role=role,variant=(slot and slot>=1 and slot<=4) and slot or h%4+1,temper=h%3+1}
 end
 local sessions={}
 local F=c.formspec_escape

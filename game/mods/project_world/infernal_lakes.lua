@@ -10,6 +10,7 @@ function L.prepare(G,a,seed)
     local cz=a.z
     local level=a.y-1
     local basin={}
+    local wet={}
     for dx=-radius-2,radius+2 do for dz=-radius-2,radius+2 do
         local edge=radius*(.87+.10*math.sin(dx*.8+dz*.4+hash%7))
         local dist=math.sqrt(dx*dx+dz*dz*1.25)
@@ -20,9 +21,21 @@ function L.prepare(G,a,seed)
             local water=dist<edge
             basin[key(x,z)]={lava=water,top=water and level or level+1,
                 depth=water and (2+math.floor(2*(1-dist/edge))) or 0}
+            if water then wet[#wet+1]={x=x,z=z} end
         end
     end end
-    a.lava_lake=basin
+    -- Every liquid column must have a full solid bank wherever it meets dry land.
+    for _,p in ipairs(wet) do
+        for dx=-1,1 do for dz=-1,1 do
+            local x,z=p.x+dx,p.z+dz
+            if not basin[key(x,z)] then
+                local b,t=G.column(a,x,z)
+                if not b or b>level-4 or math.abs(t-level)>11 then return end
+                basin[key(x,z)]={lava=false,top=level+1,depth=0}
+            end
+        end end
+    end
+    if #wet>0 then a.lava_lake=basin end
 end
 function L.at(a,x,z) return a.lava_lake and a.lava_lake[key(x,z)] end
 function L.column(a,x,z,bottom,top)

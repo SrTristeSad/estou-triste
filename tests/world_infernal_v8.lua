@@ -14,6 +14,10 @@ for _,a in ipairs(G.intersections("42","survival",{x=-1800,y=-20,z=-1800},{x=180
                 assert(bottom and bottom<=b.top-b.depth-1)
                 if b.lava then
                     wet=wet+1
+                    for dx=-1,1 do for dz=-1,1 do
+                        local edge=L.at(a,x+dx,z+dz)
+                        assert(edge and (edge.lava or edge.top>b.top),"uncontained lava")
+                    end end
                     assert(L.material(a,x,b.top,z,"air")=="mcl_core:lava_source")
                     assert(L.material(a,x,b.top-b.depth,z,"air")~="mcl_core:lava_source")
                 end
