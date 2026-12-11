@@ -3,6 +3,18 @@
 local A,storage,R=...
 local c=core
 local F={food=R.food}
+local function record(key,field,amount)
+    if amount<=0 then return end
+    local k=key..":stat:"..field
+    storage:set_int(k,R.counter(storage:get_int(k),amount))
+end
+local function statistics(key)
+    local stats={}
+    for _,field in ipairs(R.stat_fields) do
+        stats[field]=storage:get_int(key..":stat:"..field)
+    end
+    return stats
+end
 -- Transient claims are released on interruption or expiry, and weak values
 -- prevent abandoned tasks accumulating in a long-running server.
 local claims=setmetatable({},{__mode="v"})
@@ -64,7 +76,7 @@ function F.attach(e)
         local saved=raw~="" and c.deserialize(raw,true) or nil
         if type(saved)~="table" then saved={} end
         v={active={},members=saved.members or {},crops=saved.crops or {},depots=saved.depots or {},
-            pending=saved.at,pending_until=c.get_gametime()+R.reload_grace}
+            pending=saved.at,pending_arrival=c.get_gametime(),pending_until=c.get_gametime()+R.reload_grace}
         villages[key]=v
         -- Consume the journal once, before crediting anything. A crash can
         -- lose a catch-up, but cannot replay the same one for free food.
@@ -119,7 +131,7 @@ local function reconcile(e,force)
         if waiting and not force and c.get_gametime()<v.pending_until then return false end
         v.pending=nil
         table.sort(crops,function(a,b)return poskey(a)<poskey(b)end)
-        local stock,produced,_,_,_,harvests=R.offline_balance(storage:get_int(key),c.get_gametime()-since,members,workers,#crops,depot_ok)
+        local stock,produced,consumed,missed,_,harvests=R.offline_balance(storage:get_int(key),v.pending_arrival-since,members,workers,#crops,depot_ok)
         if produced>0 then
             for i=1,math.min(harvests,#crops) do
                 c.swap_node(crops[i],{name=R.young})
@@ -127,6 +139,7 @@ local function reconcile(e,force)
             end
         end
         storage:set_int(key,stock)
+        record(key,"abstract",produced);record(key,"meals",consumed);record(key,"missed",missed)
     end
     v.members[e.resident_id]={role=e.role,worker=e.food_worker==true}
     return true
@@ -220,15 +233,24 @@ c.register_node(R.depot,{
         local actor=player:get_player_name()
         local key=c.get_meta(p):get_string("food_key")
         if key~="" then
+            local active=villages[key]
+            if active and active.pending then
+                c.chat_send_player(actor,"A aldeia ainda está recuperando seu estoque. Tente novamente em instantes.")
+                return stack
+            end
             local stock=storage:get_int(key)
             -- A player can rescue a depleted village by donating one real mushroom.
             if stack and stack:get_name()==R.food and stock<R.capacity
                 and not c.is_protected(p,actor) and not c.is_creative_enabled(actor) then
                 stack:take_item(1)
-                stock=R.add(stock,1);storage:set_int(key,stock)
+                stock=R.add(stock,1);storage:set_int(key,stock);record(key,"donated",1)
                 c.chat_send_player(actor,"Você doou um cogumelo à aldeia.")
             end
             c.chat_send_player(actor,"Reserva da aldeia: "..stock.."/"..R.capacity.." cogumelos.")
+            local s=statistics(key)
+            c.chat_send_player(actor,"Histórico: "..s.delivered.." entregues, "..s.abstract.." produção simulada, "
+                ..s.meals.." refeições da reserva, "..s.carried_meals.." refeições da colheita, "
+                ..s.missed.." refeições perdidas, "..s.donated.." doados, "..s.sold.." vendidos e "..s.seeds.." replantados da reserva.")
         end
         return stack
     end
@@ -247,9 +269,19 @@ function F.take(e,n)
     if left==nil then return false end
     storage:set_int(R.stock_key(e),left);return true
 end
+function F.stats(e)
+    reconcile(e)
+    return statistics(R.stock_key(e))
+end
+function F.sell(e,n)
+    if F.sellable(e)<n or not F.take(e,n) then return false end
+    record(R.stock_key(e),"sold",n);return true
+end
 local function deposit(e)
-    local stock,left=R.deposit(F.stock(e),e.carried_food or 0)
+    local carried=e.carried_food or 0
+    local stock,left=R.deposit(F.stock(e),carried)
     storage:set_int(R.stock_key(e),stock)
+    record(R.stock_key(e),"delivered",carried-left)
     e.carried_food=left
 end
 function F.can_farm(e,profile) return R.can_farm(e,profile) end
@@ -285,11 +317,14 @@ function F.tick(e,dt)
     e.meal_clock=(e.meal_clock or 0)+dt
     if e.meal_clock>=R.meal_interval then
         e.meal_clock=e.meal_clock-R.meal_interval
-        if F.take(e,1) then e.missed_meals=0
+        if F.take(e,1) then
+            e.missed_meals=0;record(R.stock_key(e),"meals",1)
         elseif (e.carried_food or 0)>0 then
             e.carried_food=e.carried_food-1;e.missed_meals=0
+            record(R.stock_key(e),"carried_meals",1)
         else
             e.missed_meals=math.min(10,(e.missed_meals or 0)+1)
+            record(R.stock_key(e),"missed",1)
         end -- Track shortages without imposing damage or death.
     end
 end
@@ -309,12 +344,14 @@ local function interaction_point(q)
     -- exposed top, while crops retain the original interaction height.
     return vector.offset(q,0,node(q)==R.depot and .65 or .3,0)
 end
-local function approach(e,p,q,stand)
+local function approach(e,p,q,stand,delivery)
     local best,distance
+    local now=c.get_us_time()
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
         for _,dy in ipairs({0,1,-1}) do
             local v=vector.offset(q,d[1],dy,d[2])
-            if vector.distance(e.home,v)<=8 and stand(v,e.form)
+            local blocked=delivery and e.delivery_blocked and e.delivery_blocked[poskey(v)]
+            if (not blocked or blocked<=now) and vector.distance(e.home,v)<=8 and stand(v,e.form)
                 and c.line_of_sight(vector.offset(v,0,.85,0),interaction_point(q)) then
                 local dist=vector.distance(p,v)
                 if not distance or dist<distance then best=v;distance=dist end
@@ -364,15 +401,35 @@ function F.work(e,p,dt,stand,move,stop)
         local stock=F.stock(e)
         if stock>=R.capacity then return false end
         local q=depot(e)
-        local dest=q and approach(e,p,q,stand)
+        local dest=q and approach(e,p,q,stand,true)
         -- Test-spawned residents have no generated home; their original
         -- home is a delivery point, not a fabricated village structure.
         if not q and not R.village_center(e) and stand(e.home,e.form) then dest=e.home end
-        if not dest then return false end
+        if not dest then
+            e.delivery_goal=nil;e.delivery_elapsed=0;return false
+        end
         if vector.distance(p,dest)<=.65 and (not q or (vector.distance(p,q)<=2
             and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.85,0),interaction_point(q)))) then
             stop(e);deposit(e);e.farm_scan=3
-        else move(e,p,dest,1.45,dt) end
+            e.delivery_goal=nil;e.delivery_elapsed=0;e.delivery_blocked=nil
+        else
+            local k=poskey(dest)
+            if e.delivery_goal~=k then
+                e.delivery_goal=k;e.delivery_elapsed=0
+            end
+            e.delivery_elapsed=(e.delivery_elapsed or 0)+dt
+            if q and e.delivery_elapsed>=R.delivery_timeout then
+                local now=c.get_us_time()
+                e.delivery_blocked=e.delivery_blocked or {}
+                for old,until_time in pairs(e.delivery_blocked) do
+                    if until_time<=now then e.delivery_blocked[old]=nil end
+                end
+                e.delivery_blocked[k]=now+R.blocked_retry*1000000
+                e.delivery_goal=nil;e.delivery_elapsed=0;e.route_clock=0
+                stop(e);return false
+            end
+            move(e,p,dest,1.45,dt)
+        end
         return true
     end
     if F.stock(e)>R.capacity-R.yield then F.pause(e);return false end
@@ -419,7 +476,8 @@ function F.work(e,p,dt,stand,move,stop)
         elseif t.kind=="plant" and placeable(t.pos,"") then
             local source=R.seed_source(e.spores,F.stock(e))
             if source=="spore" or (source=="stock" and F.take(e,1)) then
-                if source=="spore" then e.spores=e.spores-1 end
+                if source=="spore" then e.spores=e.spores-1
+                else record(R.stock_key(e),"seeds",1) end
                 c.set_node(t.pos,{name=R.young})
                 local m=c.get_meta(t.pos);m:set_int("cultivated",1);m:set_string("farm_owner",R.stock_key(e))
                 -- A planted crop is recorded only after its first real harvest,

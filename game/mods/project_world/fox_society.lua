@@ -118,7 +118,7 @@ c.register_on_player_receive_fields(function(p,form,fields)
         if offer.food and Food.sellable(e)<offer.food then err="Precisamos guardar comida para os moradores."
         else
             err=exchange(p,offer)
-            if not err and offer.food then Food.take(e,offer.food) end
+            if not err and offer.food then Food.sell(e,offer.food) end
         end
         if not err and n then p:get_meta():set_int(key(e),n) end
         show(p,e,err or "Concluído!")

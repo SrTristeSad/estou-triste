@@ -54,6 +54,8 @@ assert(F.work(e,p,.25,stand,move,stop));assert(F.stock(e)==0)
 assert(F.work(e,p,.25,stand,move,stop));assert(F.stock(e)==2 and e.carried_food==0)
 F.tick(e,120);assert(F.stock(e)==1 and e.missed_meals==0)
 F.tick(e,120);F.tick(e,120);assert(F.stock(e)==0 and e.missed_meals==1)
+local stats=F.stats(e)
+assert(stats.delivered==2 and stats.meals==2 and stats.missed==1 and stats.abstract==0)
 local grow=abms["Crescimento de cogumelos espirituais"]
 grow.action(crop,{name=R.young});assert(node(crop)==R.middle)
 grow.action(crop,{name=R.middle});assert(node(crop)==R.mature)
@@ -64,7 +66,7 @@ assert(not F.work(e,p,5,stand,move,stop) and node(crop)==R.mature)
 -- When all crops are lost, use a real reserve unit to plant.
 set(crop,{name="air"});stock[R.stock_key(e)]=1;e.farm_scan=0;p=pos(1,36,0)
 assert(F.work(e,p,.25,stand,move,stop))
-assert(node(crop)==R.young and F.stock(e)==0)
+assert(node(crop)==R.young and F.stock(e)==0 and F.stats(e).seeds==1)
 print("Spirit food: actual harvest, delivery, meal, growth, ownership and reserve seed callbacks passed")
 
 -- A second worker cannot harvest a crop currently claimed by another.
@@ -114,10 +116,13 @@ unavailable[key(q)]=nil
 assert(F.stock(farmer)==2) -- two cycles: 2 produced and 2 consumed each
 assert(node(q)==R.young)
 F.attach(guard);assert(F.stock(guard)==2) -- no replay for second arrival
+local tally=F.stats(guard)
+assert(tally.delivered==2 and tally.abstract==4 and tally.meals==4 and tally.missed==0)
 F.detach(farmer,false);F.detach(guard,false)
 -- Missing crop: meals still deplete the reserve, no phantom harvest.
 set(q,{name="air"});game_time=821;F.attach(farmer)
 assert(F.stock(farmer)==0)
+assert(F.stats(farmer).missed==2 and F.stats(farmer).meals==6)
 F.detach(farmer,true)
 print("Spirit food: unloaded village accounting, no overlap, no replay and destroyed crop checks passed")
 
@@ -135,3 +140,20 @@ now=now+31000000;e.farm_scan=0
 assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
 F.pause(e)
 print("Spirit food: delayed map verification and unreachable plot cooldown passed")
+
+-- Reserve sales and consumption of carried food are counted separately.
+stock[R.stock_key(e)]=6
+assert(F.sell(e,2) and F.stats(e).sold==2 and F.stock(e)==4)
+assert(not F.sell(e,1) and F.stats(e).sold==2)
+stock[R.stock_key(e)]=0;e.carried_food=1;e.meal_clock=0
+F.tick(e,120);assert(e.carried_food==0 and F.stats(e).carried_meals==1)
+-- Delivery that fails to progress should try another side of the depot.
+F.attach(farmer);farmer.carried_food=2;p=pos(34,36,30)
+assert(F.work(farmer,p,.25,stand,stationary,stop))
+local first=farmer.delivery_goal
+assert(first and not F.work(farmer,p,16,stand,stationary,stop))
+assert(farmer.carried_food==2 and F.stock(farmer)==0)
+assert(F.work(farmer,p,.25,stand,stationary,stop))
+assert(farmer.delivery_goal~=first)
+F.detach(farmer,false)
+print("Spirit food: conservation statistics, reserve sales and alternate delivery routes passed")

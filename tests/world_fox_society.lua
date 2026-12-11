@@ -89,3 +89,11 @@ balance,production=R.offline_balance(0,600,3,0,4,true);assert(balance==0 and pro
 balance,production,consumption,misses,cycles=R.offline_balance(0,100000,1,1,2,true)
 assert(cycles==15 and balance<=R.capacity)
 assert(R.offline_balance(5,-120,3,1,4,true)==5)
+
+assert(R.counter(2147483646,5)==2147483647 and R.counter(3,2)==5)
+-- A healthy four-member settlement with a farmer and two proven crops
+-- can meet demand in the abstract model, but one crop cannot.
+local full,produced,consumed,missed=R.offline_balance(0,1800,4,1,2,true)
+assert(full==0 and produced==60 and consumed==60 and missed==0)
+local scarce,_,_,lost=R.offline_balance(0,1800,4,1,1,true)
+assert(scarce==0 and lost==30)

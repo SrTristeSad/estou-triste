@@ -15,6 +15,11 @@ R.offline_limit=1800
 R.offline_interval=120
 R.reload_grace=8
 R.blocked_retry=30
+R.delivery_timeout=15
+R.stat_fields={"delivered","abstract","meals","carried_meals","missed","donated","sold","seeds"}
+function R.counter(old,delta)
+    return math.min(2147483647,math.max(0,old)+math.max(0,delta))
+end
 -- Conservative abstract work: at most two verified crops per farmer
 -- in each two-minute cycle. No virtual seeds or new crops are created.
 function R.offline_balance(stock,elapsed,members,workers,crops,has_depot)
