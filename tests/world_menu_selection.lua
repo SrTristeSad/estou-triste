@@ -57,7 +57,7 @@ for i=1,4 do
     assert(d.buttons(d,{["pick_"..i]=true,worldname=name,seed="42",creative="true",hardcore="true"}))
     assert(d.buttons(d,{create=true}))
     assert(values["/worlds/"..name.."/project_world.conf"].mode==ids[i])
-    assert(values["/worlds/"..name.."/project_world.conf"].generation_version=="7")
+    assert(values["/worlds/"..name.."/project_world.conf"].generation_version=="8")
     assert(values.creative_mode and values.enable_damage and values.seed=="42")
     assert(tonumber(values.mainmenu_last_selected_world)==i+1)
     assert(starts==i and deleted==i)

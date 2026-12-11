@@ -19,7 +19,7 @@ end
 function M.column(G,a,x,z)
     local bottom,top=G.column(a,x,z)
     if not bottom then return end
-    if a.region=="infernal" then
+    if a.region=="infernal" and not a.infernal_v8 then
         local dx,dz=math.abs(x-a.x),math.abs(z-a.z)
         -- A fixed 5x5 depression with a one-block solid perimeter.
         if dx<=3 and dz<=3 then
@@ -38,7 +38,7 @@ function M.material(seed,a,x,y,z,top,normal)
     end
     if a.region~="infernal" then return normal end
     local dx,dz=math.abs(x-a.x),math.abs(z-a.z)
-    if dx<=3 and dz<=3 then
+    if not a.infernal_v8 and dx<=3 and dz<=3 then
         if y==top and dx<=2 and dz<=2 then return "mcl_core:lava_source" end
         return N.."netherrack"
     end

@@ -88,6 +88,10 @@ c.register_entity(name,{
     end,
     get_staticdata=function(self) return c.serialize({home=self.home}) end,
     on_step=step,
+    on_death=function(self,killer)
+        local p=self.object:get_pos()
+        if p and killer and killer:is_player() then c.add_item(p,"project_world:spirit_shard "..math.random(1,2)) end
+    end,
 })
 local ground={["mcl_nether:netherrack"]=true,["mcl_nether:soul_sand"]=true,
     ["mcl_blackstone:blackstone"]=true,["mcl_blackstone:basalt"]=true,

@@ -6,12 +6,12 @@ local C="mcl_crimson:"
 local function key(x,z) return x..":"..z end
 local homes={{x=-10,z=-10},{x=10,z=-10},{x=-10,z=10},{x=10,z=10}}
 function V.prepare(G,a,seed)
-    if a.region~="infernal" or a.radius<30 or G.hash(seed..":foxvillage:"..a.x..":"..a.z)%4~=0 then return end
+    if a.region~="infernal" or a.radius<30 or G.hash(seed..":foxvillage:"..a.x..":"..a.z)%(a.infernal_v8 and a.large and 2 or 4)~=0 then return end
     local v={floor=a.y+1,columns={},homes=homes}
     local function mark(dx,dz)
         local x,z=a.x+dx,a.z+dz
         local bottom,top=G.column(a,x,z)
-        if not bottom or bottom>v.floor-3 or math.abs(top-v.floor)>9 or (math.abs(dx)<=4 and math.abs(dz)<=4) then return false end
+        if (a.lava_lake and a.lava_lake[key(x,z)]) or not bottom or bottom>v.floor-3 or math.abs(top-v.floor)>9 or (math.abs(dx)<=4 and math.abs(dz)<=4) then return false end
         v.columns[key(x,z)]=true;return true
     end
     for _,h in ipairs(homes) do
@@ -64,7 +64,7 @@ function V.decorate(a,set)
             if dx==0 then set(x+dx,y+6,z+dz,B.."blackstone_brick_polished") end
         end end
         set(x-1,y+1,z,C.."shroomlight")
-        set(x,y+1,z,"project_world:fox_resident_marker")
+        set(x,y+1,z,"project_world:fox_resident_marker",i)
         -- Lights along the solid paths, outside doorway.
         set(x+2,y+1,z+(h.z<0 and 3 or -3),C.."shroomlight")
     end

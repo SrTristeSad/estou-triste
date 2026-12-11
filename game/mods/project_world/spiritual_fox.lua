@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- One persistent entity in two forms; no delete/recreate during transformation.
-local A,R,storage=...
+local A,R,storage,S=...
 local c=core
 local name="project_world:spiritual_fox"
 local marker="project_world:fox_resident_marker"
@@ -17,7 +17,7 @@ local function solid(p)
     return d and d.walkable and (not d.liquidtype or d.liquidtype=="none") and (d.damage_per_second or 0)==0 and n~="mcl_nether:magma"
 end
 local function open(p) return node(p)=="air" end
-local function cell(p) return {x=math.floor(p.x+.5),y=math.floor(p.y+.5),z=math.floor(p.z+.5)} end
+local function cell(p) return {x=math.floor(p.x+.5),y=math.floor(p.y+.55),z=math.floor(p.z+.5)} end
 local function room(p,form)
     local q=cell(p)
     return valid(q) and open(q) and (form=="fox" or open(vector.offset(q,0,1,0)))
@@ -29,9 +29,10 @@ end
 local function set_form(self,form)
     if self.form==form then return end
     self.form=form
+    self.route=nil
     local d=forms[form]
-    self.object:set_properties({mesh=d.mesh,collisionbox=d.collisionbox,selectionbox=d.selectionbox,
-        textures={"project_spirit_fox_atlas.png"},nametag=form=="human" and self.resident_name or "",
+    self.object:set_properties({mesh=form=="human" and ("project_spirit_human_"..self.variant..".obj") or "project_spirit_fox_refined.obj",collisionbox=d.collisionbox,selectionbox=d.selectionbox,
+        textures={"project_spirit_fox_variant_"..self.variant..".png"},nametag=form=="human" and self.resident_name or "",
         nametag_color="#E6D3B4"})
 end
 local function stop(self)
@@ -49,15 +50,40 @@ local function nearest(self,p,players)
     end
     return near,dist
 end
-local function move(self,p,target,speed)
-    local dx,dz=target.x-p.x,target.z-p.z
+local function move(self,p,target,speed,dt)
+    local from,goal=cell(p),cell(target)
+    if not stand(goal,self.form) then
+        local found
+        for r=1,2 do
+            for dx=-r,r do for dz=-r,r do
+                local q=vector.offset(goal,dx,0,dz)
+                if stand(q,self.form) and R.distance(self.home,q)<=R.leash then found=q;break end
+            end if found then break end end
+            if found then break end
+        end
+        goal=found or cell(self.home)
+    end
+    self.route_clock=(self.route_clock or 0)-dt
+    if not self.route or self.route_clock<=0 or not self.goal or R.distance(goal,self.goal)>1.5 then
+        self.goal=goal;self.route_clock=1.2
+        self.route=c.find_path(from,goal,18,1,1,"A*_noprefetch")
+        self.route_index=2
+    end
+    local q=self.route and self.route[self.route_index]
+    if q and R.distance(from,q)<=.1 then self.route_index=self.route_index+1;q=self.route[self.route_index] end
+    if not q then
+        -- Direct movement is allowed only across safe, level floor.
+        local d=vector.direction(p,goal)
+        q=cell(vector.offset(p,d.x*.75,0,d.z*.75))
+    end
+    if not stand(q,self.form) or R.distance(self.home,q)>R.leash+1 then stop(self);self.route=nil;return end
+    local dx,dz=q.x-p.x,q.z-p.z
     local len=math.sqrt(dx*dx+dz*dz)
-    if len<.4 then stop(self);return end
-    dx,dz=dx/len,dz/len
-    local q={x=p.x+dx*.7,y=p.y,z=p.z+dz*.7}
-    if not stand(q,self.form) or R.distance(self.home,q)>R.leash+1 then stop(self);return end
+    if len<.15 then stop(self);return end
     local v=self.object:get_velocity() or {y=0}
-    self.object:set_velocity({x=dx*speed,y=v.y,z=dz*speed})
+    local vy=v.y
+    if q.y>from.y and math.abs(vy)<.3 then vy=5.1 end
+    self.object:set_velocity({x=dx/len*math.min(speed,len/.28),y=vy,z=dz/len*math.min(speed,len/.28)})
     self.object:set_yaw(c.dir_to_yaw({x=dx,y=0,z=dz}))
 end
 local function step(self,dt)
@@ -66,33 +92,53 @@ local function step(self,dt)
     if not valid(p) then self.object:remove();return end
     self.clock=self.clock+dt;self.threat=math.max(0,self.threat-dt);self.attack=math.max(0,self.attack-dt)
     if self.clock<R.interval then return end
-    self.clock=0
+    dt=self.clock;self.clock=0
     local hostile=project_world.mode=="biotec"
     local target,dist=nearest(self,p,c.get_connected_players())
-    local form=R.form(self.form,target and dist or nil,self.threat>0,room(p,"human"),hostile)
+    local violent=self.role=="violent" or hostile
+    local retaliate=self.role=="guard" and self.threat>0
+    if retaliate or self.threat>0 then
+        local attacker=self.attacker and c.get_player_by_name(self.attacker)
+        if attacker and attacker:get_hp()>0 and attacker:get_pos() and R.distance(p,attacker:get_pos())<12 then
+            target=attacker;dist=R.distance(p,attacker:get_pos())
+        end
+    end
+    local form=hostile and "fox" or (room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
+    if self.role=="resident" and not target and self.temper==1 then form="fox" end
     set_form(self,form)
-    if hostile and target then
+    if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
         local q=target:get_pos()
         if R.distance(self.home,q)<=R.leash and not c.is_protected(q,"") then
-            if dist<=1.5 then
+            if dist<=1.65 and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(q,0,.8,0)) then
                 stop(self)
                 if self.attack<=0 then
-                    target:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,q));self.attack=1.5
+                    target:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=4}},vector.direction(p,q));self.attack=1.4
                 end
-            else move(self,p,q,3) end
+            else move(self,p,q,3,dt) end
             return
         end
     elseif self.threat>0 and target then
         local q=target:get_pos()
-        move(self,p,{x=p.x+(p.x-q.x),y=p.y,z=p.z+(p.z-q.z)},3);return
-    elseif self.form=="human" then stop(self);return end
-    self.wander=self.wander-R.interval
-    if self.wander<=0 or not self.dest then
-        self.wander=3+math.random()*3
-        self.dest=vector.offset(self.home,math.random(-4,4),0,math.random(-4,4))
-        if not stand(self.dest,self.form) then self.dest=self.home end
+        local away=vector.direction(q,p)
+        local dest=cell(vector.offset(p,away.x*5,0,away.z*5))
+        if R.distance(self.home,dest)>R.leash then dest=self.home end
+        move(self,p,dest,3,dt);return
+    elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
+        stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
     end
-    move(self,p,self.dest,1.4)
+    self.wander=self.wander-dt
+    if self.wander<=0 or not self.dest then
+        self.wander=4+math.random()*5
+        local radius=self.role=="guard" and 8 or self.role=="resident" and 6 or 3
+        self.dest=nil
+        for i=1,10 do
+            local q=vector.offset(self.home,math.random(-radius,radius),0,math.random(-radius,radius))
+            if stand(q,self.form) then self.dest=q;break end
+        end
+        self.dest=self.dest or self.home
+        self.route=nil
+    end
+    move(self,p,self.dest,self.role=="guard" and 2 or 1.45,dt)
 end
 local names={"Aki","Haru","Sora","Yuki","Ren","Nami"}
 local function next_id()
@@ -113,18 +159,20 @@ c.register_entity(name,{
         self.resident_id=type(d.id)=="string" and d.id or next_id()
         self.home=type(d.home)=="table" and d.home or self.object:get_pos()
         self.resident_name=type(d.resident_name)=="string" and d.resident_name or label(self.resident_id)
+        local profile=S.profile(self.resident_id,d.slot)
+        self.role=d.role or profile.role;self.variant=math.max(1,math.min(4,tonumber(d.variant) or profile.variant));self.temper=d.temper or profile.temper
         self.threat=0;self.clock=0;self.wander=0;self.attack=0
         self.object:set_armor_groups({fleshy=100})
         self.object:set_acceleration({x=0,y=-9.81,z=0})
         self.form=nil
         set_form(self,d.form=="human" and project_world.mode~="biotec" and room(self.object:get_pos(),"human") and "human" or "fox")
     end,
-    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form}) end,
+    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper}) end,
     on_step=step,
-    on_punch=function(self) self.threat=10;set_form(self,"fox") end,
+    on_punch=function(self,p) self.threat=10;self.attacker=p and p:is_player() and p:get_player_name() or nil;if self.role~="guard" then set_form(self,"fox") end end,
     on_rightclick=function(self,p)
         if self.form=="human" and project_world.mode~="biotec" and p and p:is_player() then
-            c.chat_send_player(p:get_player_name(),self.resident_name..": Bem-vindo a nossa aldeia.")
+            S.interact(p,self)
         end
     end,
 })
@@ -132,7 +180,7 @@ c.register_node(marker,{description="Morador espiritual (marcador)",drawtype="ai
     walkable=false,pointable=false,diggable=false,buildable_to=true,sunlight_propagates=true,
     groups={not_in_creative_inventory=1},drop=""})
 c.register_abm({label="Moradores das aldeias espirituais",nodenames={marker},interval=5,chance=1,catch_up=false,
-    action=function(p)
+    action=function(p,n)
         if not R.allowed(project_world.mode) or not c.settings:get_bool("mobs_spawn",true)
             or (project_world.mode=="biotec" and c.settings:get_bool("only_peaceful_mobs",false)) then return end
         if not valid(p) or not solid(vector.offset(p,0,-1,0)) or not open(vector.offset(p,0,1,0)) then return end
@@ -143,7 +191,7 @@ c.register_abm({label="Moradores das aldeias espirituais",nodenames={marker},int
         -- A successful marker is consumed; saved residents carry the same identity.
         if storage:get_int(id)==1 then c.remove_node(p);return end
         c.remove_node(p)
-        local obj=c.add_entity(p,name,c.serialize({id=id,home=p,form="fox"}))
+        local obj=c.add_entity(p,name,c.serialize({id=id,home=p,form="fox",slot=n and n.param2}))
         if obj then storage:set_int(id,1) else c.set_node(p,{name=marker}) end
     end})
 c.register_craftitem("project_world:spiritual_fox_egg",{
