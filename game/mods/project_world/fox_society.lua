@@ -86,7 +86,7 @@ local function show(p,e,status)
             local y=1.8+(i-1)*1.2
             f[#f+1]="item_image[.5,"..y..";.8,.8;"..offer.reward[1].."]"
             local text=offer.text.." - "..offer.need.." fragmento(s)"
-            if offer.food then text=text.." (estoque: "..Food.stock(e)..")" end
+            if offer.food then text=text.." (à venda: "..Food.sellable(e)..")" end
             f[#f+1]="button[1.5,"..y..";9,.8;buy_"..i..";"..F(text).."]"
         end
     elseif role=="quest" then
@@ -115,7 +115,7 @@ c.register_on_player_receive_fields(function(p,form,fields)
     elseif e.role=="quest" and fields.deliver then n=stage(p,e);offer=jobs[n] end
     if offer then
         local err
-        if offer.food and Food.stock(e)<offer.food then err="Não temos cogumelos suficientes."
+        if offer.food and Food.sellable(e)<offer.food then err="Precisamos guardar comida para os moradores."
         else
             err=exchange(p,offer)
             if not err and offer.food then Food.take(e,offer.food) end

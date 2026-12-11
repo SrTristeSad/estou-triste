@@ -69,3 +69,6 @@ assert(R.can_farm(merchant,function(id,slot) assert(id=="fox:-10:37:10" and slot
 assert(not R.can_farm(merchant,function()return {role="resident"} end))
 assert(R.can_farm({role="resident"},function()error("unused")end))
 assert(not R.can_farm({role="guard"},function()error("unused")end))
+
+assert(R.sellable(4)==0 and R.sellable(6)==2 and R.sellable(0)==0)
+assert(R.seed_source(1,0)=="spore" and R.seed_source(0,2)=="stock" and not R.seed_source(0,0))

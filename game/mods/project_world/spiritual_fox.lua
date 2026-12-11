@@ -293,12 +293,13 @@ c.register_entity(name,{
         self.carried_food=math.max(0,math.min(2,math.floor(tonumber(d.carried_food) or 0)))
         self.food_worker=Food and Food.can_farm(self,S.profile) or false
         self.meal_clock=math.max(0,math.min(119,tonumber(d.meal_clock) or 0))
+        self.missed_meals=math.max(0,math.min(10,math.floor(tonumber(d.missed_meals) or 0)))
         self.object:set_armor_groups({fleshy=100})
         self.object:set_acceleration({x=0,y=-9.81,z=0})
         self.form=nil
         set_form(self,d.form=="human" and project_world.mode~="biotec" and room(self.object:get_pos(),"human") and "human" or "fox")
     end,
-    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock,carried_food=self.carried_food}) end,
+    get_staticdata=function(self) return c.serialize({id=self.resident_id,home=self.home,resident_name=self.resident_name,form=self.form,role=self.role,variant=self.variant,temper=self.temper,spores=self.spores,meal_clock=self.meal_clock,carried_food=self.carried_food,missed_meals=self.missed_meals}) end,
     on_step=step,
     on_deactivate=function(self) if self.sword then self.sword:remove();self.sword=nil end end,
     on_death=function(self)

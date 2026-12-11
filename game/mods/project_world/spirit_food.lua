@@ -74,15 +74,26 @@ c.register_node(R.depot,{
     tiles={"mcl_crimson_warped_hyphae.png^[multiply:#79AFFF","mcl_crimson_warped_hyphae.png","mcl_nether_glowstone.png^[multiply:#79AFFF"},
     groups={handy=1,axey=1,not_in_creative_inventory=1},_mcl_hardness=1,
     drop="",light_source=2,
-    on_rightclick=function(p,n,player)
-        if not player or not player:is_player() then return end
+    on_rightclick=function(p,n,player,stack)
+        if not player or not player:is_player() then return stack end
+        local actor=player:get_player_name()
         local key=c.get_meta(p):get_string("food_key")
         if key~="" then
-            c.chat_send_player(player:get_player_name(),"Reserva da aldeia: "..storage:get_int(key).."/"..R.capacity.." cogumelos.")
+            local stock=storage:get_int(key)
+            -- A player can rescue a depleted village by donating one real mushroom.
+            if stack and stack:get_name()==R.food and stock<R.capacity
+                and not c.is_protected(p,actor) and not c.is_creative_enabled(actor) then
+                stack:take_item(1)
+                stock=R.add(stock,1);storage:set_int(key,stock)
+                c.chat_send_player(actor,"Você doou um cogumelo à aldeia.")
+            end
+            c.chat_send_player(actor,"Reserva da aldeia: "..stock.."/"..R.capacity.." cogumelos.")
         end
+        return stack
     end
 })
 function F.stock(e) return storage:get_int(R.stock_key(e)) end
+function F.sellable(e) return R.sellable(F.stock(e)) end
 function F.take(e,n)
     local left=R.take(F.stock(e),n)
     if left==nil then return false end
@@ -104,7 +115,8 @@ local function depot(e)
         spots[#spots+1]=vector.offset(e.home,d[1],0,d[2])
     end
     for _,p in ipairs(spots) do
-        if node(p)==R.depot and c.get_meta(p):get_string("food_key")==key then return p end
+        if node(p)==R.depot and not c.is_protected(p,"")
+            and c.get_meta(p):get_string("food_key")==key then return p end
     end
     for _,p in ipairs(spots) do
         local floor=vector.offset(p,0,-1,0)
@@ -121,7 +133,12 @@ function F.tick(e,dt)
     e.meal_clock=(e.meal_clock or 0)+dt
     if e.meal_clock>=R.meal_interval then
         e.meal_clock=e.meal_clock-R.meal_interval
-        F.take(e,1) -- No health or hunger penalty during this first stage.
+        if F.take(e,1) then e.missed_meals=0
+        elseif (e.carried_food or 0)>0 then
+            e.carried_food=e.carried_food-1;e.missed_meals=0
+        else
+            e.missed_meals=math.min(10,(e.missed_meals or 0)+1)
+        end -- Track shortages without imposing damage or death.
     end
 end
 local function accessible(e,q)
@@ -131,13 +148,18 @@ end
 local function ready(e,q)
     return accessible(e,q) and node(q)==R.mature and c.get_meta(q):get_string("grower")==""
 end
+local function interaction_point(q)
+    -- A solid depot blocks line-of-sight to its own center. Use its
+    -- exposed top, while crops retain the original interaction height.
+    return vector.offset(q,0,node(q)==R.depot and .65 or .3,0)
+end
 local function approach(e,p,q,stand)
     local best,distance
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
         for _,dy in ipairs({0,1,-1}) do
             local v=vector.offset(q,d[1],dy,d[2])
             if vector.distance(e.home,v)<=8 and stand(v,e.form)
-                and c.line_of_sight(vector.offset(v,0,.5,0),vector.offset(q,0,.3,0)) then
+                and c.line_of_sight(vector.offset(v,0,.85,0),interaction_point(q)) then
                 local dist=vector.distance(p,v)
                 if not distance or dist<distance then best=v;distance=dist end
             end
@@ -184,7 +206,7 @@ function F.work(e,p,dt,stand,move,stop)
         if not q and not R.village_center(e) and stand(e.home,e.form) then dest=e.home end
         if not dest then return false end
         if vector.distance(p,dest)<=.65 and (not q or (vector.distance(p,q)<=2
-            and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.5,0),vector.offset(q,0,.3,0)))) then
+            and not c.is_protected(q,"") and c.line_of_sight(vector.offset(p,0,.85,0),interaction_point(q)))) then
             stop(e);deposit(e);e.farm_scan=3
         else move(e,p,dest,1.45,dt) end
         return true
@@ -196,14 +218,23 @@ function F.work(e,p,dt,stand,move,stop)
     if e.farm_task then
         local t=e.farm_task;t.ttl=t.ttl-dt
         if t.ttl<=0 or (t.kind=="harvest" and not ready(e,t.pos))
-            or (t.kind=="plant" and (e.spores<=0 or not placeable(t.pos,""))) then
+            or (t.kind=="plant" and (not R.seed_source(e.spores,F.stock(e)) or not placeable(t.pos,""))) then
             e.farm_task=nil
         end
     end
     if not e.farm_task and e.farm_scan<=0 then
         e.farm_scan=5
         local task=choose(e,p,stand,"harvest")
-        if not task and e.spores>0 then task=choose(e,p,stand,"plant") end
+        if not task and R.seed_source(e.spores,F.stock(e)) then
+            -- Do not consume reserve food while existing crops can regrow.
+            local crops=c.find_nodes_in_area(vector.offset(e.home,-7,-3,-7),
+                vector.offset(e.home,7,3,7),{R.young,R.middle,R.mature})
+            local viable=0
+            for _,q in ipairs(crops) do
+                if accessible(e,q) and c.get_meta(q):get_string("grower")=="" then viable=viable+1 end
+            end
+            if viable<2 and (e.spores>0 or viable==0) then task=choose(e,p,stand,"plant") end
+        end
         if task then task.ttl=15;e.farm_task=task;e.route_clock=0 end
     end
     local t=e.farm_task
@@ -214,8 +245,13 @@ function F.work(e,p,dt,stand,move,stop)
         if t.kind=="harvest" and ready(e,t.pos) then
             -- Leave the mycelium alive; the crop regrows without item creation by fiat.
             c.swap_node(t.pos,{name=R.young});e.carried_food=R.yield
-        elseif t.kind=="plant" and e.spores>0 and placeable(t.pos,"") then
-            c.set_node(t.pos,{name=R.young});c.get_meta(t.pos):set_int("cultivated",1);e.spores=e.spores-1
+            e.spores=math.min(R.seed_capacity,e.spores+1)
+        elseif t.kind=="plant" and placeable(t.pos,"") then
+            local source=R.seed_source(e.spores,F.stock(e))
+            if source=="spore" or (source=="stock" and F.take(e,1)) then
+                if source=="spore" then e.spores=e.spores-1 end
+                c.set_node(t.pos,{name=R.young});c.get_meta(t.pos):set_int("cultivated",1)
+            end
         end
         e.farm_task=nil;e.farm_scan=3
     else move(e,p,t.dest,1.45,dt) end

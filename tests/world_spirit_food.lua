@@ -1,0 +1,59 @@
+-- Run the actual farming callbacks using a minimal loaded map.
+local R=dofile("game/mods/project_world/spirit_food_rules.lua")
+local nodes,meta,defs,abms,stock={},{},{},{},{}
+local function key(p)return p.x..":"..p.y..":"..p.z end
+vector={
+ offset=function(p,x,y,z)return{x=p.x+x,y=p.y+y,z=p.z+z}end,
+ distance=function(a,b)return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2)end
+}
+local function pos(x,y,z)return{x=x,y=y,z=z}end
+local function node(p)return nodes[key(p)] or "air" end
+local function set(p,n)nodes[key(p)]=n.name;meta[key(p)]={}end
+local function getmeta(p)
+ local k=key(p);meta[k]=meta[k] or {};local m=meta[k]
+ return {get_int=function(_,n)return m[n] or 0 end,set_int=function(_,n,v)m[n]=v end,
+ get_string=function(_,n)return m[n] or "" end,set_string=function(_,n,v)m[n]=v end}
+end
+core={
+ get_node_or_nil=function(p)return{name=node(p)}end,set_node=set,
+ swap_node=function(p,n)nodes[key(p)]=n.name end,get_meta=getmeta,
+ is_protected=function()return false end,is_creative_enabled=function()return false end,
+ item_eat=function()return function()end end,
+ register_node=function(n,d)defs[n]=d end,register_craftitem=function(n,d)defs[n]=d end,
+ register_abm=function(d)abms[d.label]=d end,line_of_sight=function()return true end,
+ chat_send_player=function()end,
+ find_nodes_in_area=function(lo,hi,names)
+  local allow={};for _,n in ipairs(names)do allow[n]=true end
+  local out={};for x=lo.x,hi.x do for y=lo.y,hi.y do for z=lo.z,hi.z do
+   local p=pos(x,y,z);if allow[node(p)] then out[#out+1]=p end
+  end end end;return out
+ end
+}
+project_world={mode="survival"}
+local F=assert(loadfile("game/mods/project_world/spirit_food.lua"))({infernal=function(y)return y<=120 end},{
+ get_int=function(_,k)return stock[k] or 0 end,set_int=function(_,k,v)stock[k]=v end
+},R)
+local home=pos(0,36,0);local crop=pos(2,36,0);set(pos(2,35,0),{name=R.soils[1]});set(crop,{name=R.mature})
+local e={role="resident",resident_id="test:1",home=home,form="human",food_worker=true,spores=0,carried_food=0}
+local p=pos(1,36,0)
+local function stand(q)return q.y==36 and node(q)=="air" end
+local function move(_,_,dest)p=dest end
+local function stop()end
+assert(F.work(e,p,.25,stand,move,stop))
+assert(e.carried_food==2 and F.stock(e)==0 and node(crop)==R.young and e.spores==1)
+assert(F.work(e,p,.25,stand,move,stop));assert(F.stock(e)==0)
+assert(F.work(e,p,.25,stand,move,stop));assert(F.stock(e)==2 and e.carried_food==0)
+F.tick(e,120);assert(F.stock(e)==1 and e.missed_meals==0)
+F.tick(e,120);F.tick(e,120);assert(F.stock(e)==0 and e.missed_meals==1)
+local grow=abms["Crescimento de cogumelos espirituais"]
+grow.action(crop,{name=R.young});assert(node(crop)==R.middle)
+grow.action(crop,{name=R.middle});assert(node(crop)==R.mature)
+-- Player-owned crops must not become NPC harvests.
+getmeta(crop):set_string("grower","Player")
+e.spores=0;e.farm_scan=0;e.farm_task=nil
+assert(not F.work(e,p,5,stand,move,stop) and node(crop)==R.mature)
+-- When all crops are lost, use a real reserve unit to plant.
+set(crop,{name="air"});stock[R.stock_key(e)]=1;e.farm_scan=0;p=pos(1,36,0)
+assert(F.work(e,p,.25,stand,move,stop))
+assert(node(crop)==R.young and F.stock(e)==0)
+print("Spirit food: actual harvest, delivery, meal, growth, ownership and reserve seed callbacks passed")

@@ -6,6 +6,8 @@ R.mature="project_world:spirit_mushroom_3"
 R.food="project_world:spirit_mushroom"
 R.depot="project_world:spirit_food_depot"
 R.spread_limit=2
+R.seed_capacity=2
+R.sale_reserve=4
 R.soils={"mcl_crimson:crimson_nylium","mcl_crimson:warped_nylium","mcl_nether:soul_sand","mcl_nether:netherrack"}
 local soil={}
 for _,n in ipairs(R.soils) do soil[n]=true end
@@ -30,6 +32,13 @@ end
 function R.deposit(stock,carried)
     local accepted=math.min(math.max(0,R.capacity-stock),math.max(0,carried))
     return stock+accepted,carried-accepted
+end
+function R.sellable(stock)
+    return math.max(0,stock-R.sale_reserve)
+end
+function R.seed_source(spores,stock)
+    if spores>0 then return "spore" end
+    if stock>0 then return "stock" end
 end
 function R.can_spread(generation,nearby,cultivated)
     return not cultivated and generation<R.spread_limit and nearby<4
