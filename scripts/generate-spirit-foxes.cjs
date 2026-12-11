@@ -28,6 +28,21 @@ for(const s of [-1,1]){
  B("embroidery_"+s,s*1.58,3.25,-1.25,.45,.24,.13,"goldLight");
  B("embroidery_stem_"+s,s*1.58,3.49,-1.25,.18,.46,.13,"goldLight");
  B("embroidery_leaf_"+s,s*1.82,3.62,-1.25,.35,.19,.13,"goldLight");
+ // Visible pixel motifs on the front of each robe panel.
+ const x=s*1.55;
+ if(i===0){
+  B("cloud_line",x,3.03,-1.29,.85,.14,.10,"gold");
+  B("cloud_line",x+s*.36,3.03,-1.29,.14,.52,.10,"gold");
+  B("cloud_line",x+s*.15,3.43,-1.29,.46,.14,.10,"gold");
+ } else if(i===1){
+  for(const [dx,dy] of [[-.26,0],[.26,0],[0,.26],[0,-.26]])
+   B("petal_pattern",x+dx,3.23+dy,-1.29,.23,.23,.10,"cream");
+  B("flower_pattern_center",x,3.23,-1.35,.20,.20,.10,"gold");
+ } else {
+  B("leaf_stem",x,3.04,-1.29,.15,.68,.11,"gold");
+  B("leaf_pattern",x-.24,3.28,-1.29,.40,.18,.11,"goldLight");
+  B("leaf_pattern",x+.24,3.51,-1.29,.40,.18,.11,"goldLight");
+ }
 }
 T("torso",0,7.4,0,3.6,4.55,2.35,0,0,3.55,2.1,"robe");
 B("inner_collar",0,10.6,-1.11,1.13,1.52,.28,"robeDark");
@@ -40,8 +55,19 @@ B("buckle",0,7.4,-1.57,.82,.61,.28,"goldLight");
 B("buckle_inset",0,7.56,-1.75,.38,.3,.12,"obi");
 B("tassel",.22,6.2,-1.47,.17,1.22,.22,"gold");
 B("tassel_end",.22,5.8,-1.47,.35,.44,.35,"goldLight");
+// Obi wraps, collar overlays and pleats create distinct cloth layers.
+for(const s of [-1,1]){
+ T("lapel_binding_"+s,s*.8,10.15,-1.43,.17,1.72,.12,s*.98,-1.34,.17,.12,"cream");
+ T("robe_pleat_"+s,s*2.10,2.58,-.80,.28,4.6,.67,s*1.64,-.83,.22,.46,"robeLight");
+ T("inner_panel_"+s,s*.54,1.91,-.76,.54,5.2,.35,s*.38,-.80,.46,.33,"robeDark");
+ B("inner_hem_"+s,s*.53,1.83,-.81,.55,.22,.34,"gold");
+ B("obi_loop_"+s,s*.63,7.52,-1.53,.58,.43,.26,"gold");
+ B("obi_loop_inset_"+s,s*.63,7.62,-1.71,.29,.23,.10,"obi");
+ B("obi_ribbon_"+s,s*.42,6.7,-1.40,.23,.65,.18,"gold");
+}
+B("pendant_frame",0,9.69,-1.37,.82,.78,.21,"gold");
 B("pendant_chain",0,10.3,-1.28,.17,.55,.14,"gold");
-B("spirit_pendant",0,9.75,-1.36,.68,.66,.24,"eye");
+B("spirit_pendant",0,9.75,-1.54,.60,.60,.21,"eye");
 // Flared sleeves; hands remain visible below the cuffs.
 for(const s of [-1,1]){
  T("sleeve_"+s,s*2.79,6.8,-.03,2.02,4.85,2.05,s*2.16,0,1.28,1.57,"robe");
@@ -49,9 +75,23 @@ for(const s of [-1,1]){
  T("cuff_"+s,s*2.87,6.38,-.03,2.08,.46,2.08,s*2.79,-.03,2.08,2.08,"cream");
  B("hand_"+s,s*2.88,5.97,-.05,1.15,.48,1.1,"skin");
  B("sleeve_design_"+s,s*2.63,7.8,-1.08,.45,.26,.15,"goldLight");
+ T("sleeve_outer_fold_"+s,s*3.42,6.89,-.08,.36,3.22,1.90,s*2.71,-.05,.24,1.6,"robeDark");
+ T("sleeve_inner_fold_"+s,s*2.23,7.17,-.97,.22,2.83,.17,s*1.93,-.80,.20,.17,"robeLight");
+ B("cuff_border_"+s,s*2.85,6.49,-1.10,1.98,.16,.11,"gold");
+ for(const [dx,dy] of [[-.25,0],[.25,0],[0,.24],[0,-.24]]){
+  B("sleeve_flower_"+s,s*2.67+dx,8.15+dy,-1.10,.22,.21,.15,"cream");
+ }
+ B("sleeve_flower_center_"+s,s*2.67,8.15,-1.20,.18,.18,.08,"gold");
 }
 // Square face and deliberate pixel-like eye geometry, hair wraps sides and back.
 B("head",0,12.05,-.04,4.3,4.04,3.72,"skin");
+// Fine facial detail sits on the face rather than changing its proportions.
+for(const s of [-1,1]){
+ B("cheek_blush_"+s,s*1.54,13.05,-1.915,.41,.18,.05,"innerEar");
+ B("upper_lash_"+s,s*1.04,14.28,-2.13,.84,.13,.13,"eyeDark");
+ B("outer_lash_"+s,s*1.4,14.15,-2.13,.14,.22,.13,"eyeDark");
+}
+B("little_mouth",0,12.64,-1.93,.30,.09,.045,"shadeSkin");
 B("hair_back",0,12.1,1.43,4.52,4.55,1.38,"hair");
 T("hair_crown",0,15.63,.03,4.75,1.02,4.12,0,.12,4.22,3.68,"hair");
 B("hair_top_highlight",-.22,16.56,.14,3.65,.22,2.9,"light");
@@ -71,7 +111,22 @@ for(const [x,y,h,w] of [[-1.43,14.85,1.12,1.1],[-.42,14.7,1.45,1.02],[.58,15.12,
  B("fringe",x,y,-1.86,w,h,.67,"hair");
  B("fringe_highlight",x-.06,y+h-.19,-2.25,w*.77,.19,.08,"light");
 }
-if(i===2)B("hair_bun",0,16.27,1.12,2.35,1.05,2.15,"dark");
+// Layered locks follow the silhouette, with highlights on exposed ridges.
+for(const s of [-1,1]){
+ T("outer_hair_wave_"+s,s*2.22,11.35,.78,.66,3.6,1.04,s*2.33,.38,.83,1.26,"hair");
+ T("outer_hair_ridge_"+s,s*2.49,12.25,.65,.18,2.7,.68,s*2.66,.38,.20,.9,"light");
+ T("long_back_wave_"+s,s*1.94,7.55,2.82,.84,3.1,1.02,s*1.72,2.29,1.02,1.17,"hair");
+ T("lower_wave_"+s,s*2.2,6.9,3.08,.48,.85,.74,s*1.94,2.82,.84,1.02,"dark");
+ T("back_ridge_"+s,s*1.63,9.15,2.99,.27,4.65,.3,s*1.64,2.52,.35,.3,"light");
+ T("front_lock_tip_"+s,s*1.97,9.54,-1.1,.42,1.05,.58,s*1.88,-1.17,.62,.74,"dark");
+ B("fringe_shadow_"+s,s*1.33,14.76,-2.12,.44,.17,.16,"dark");
+}
+for(const [x,y,w,h] of [[-1.62,15.71,.67,.42],[-.82,15.73,.76,.68],[.09,15.73,.69,.55],[.94,15.76,.68,.58],[1.65,15.81,.55,.42]]){
+ T("crown_layer",x,y,-1.58,w,h,1.2,x*.92,-1.29,w*.83,.95,"light");
+}
+if(i===2){B("hair_bun",0,16.27,1.12,2.35,1.05,2.15,"dark");B("bun_ribbon",0,16.68,1.12,2.42,.22,2.19,"gold");}
+if(i===1)T("side_braid",-2.15,9.4,.6,.58,2.6,.71,-2.18,.32,.68,.82,"light");
+if(i===3)T("side_braid",2.15,9.4,.6,.58,2.6,.71,2.18,.32,.68,.82,"light");
 if(i===1||i===3) B("hair_ribbon",1.95,15.46,.7,.6,.7,1.38,"obi");
 // Tall outward-tipped ears, pink/cream inner panels and dark tips.
 for(const s of [-1,1]){
@@ -84,11 +139,21 @@ const hx=-2.1,hy=15.18,hz=-1.24;
 B("flower_center",hx,hy,hz-.34,.31,.35,.23,"goldLight");
 for(const [dx,dy] of [[-.37,0],[.37,0],[0,.36],[0,-.36]])B("petal",hx+dx,hy+dy,hz-.23,.37,.38,.24,"flower");
 B("hair_tassel",hx-.26,13.83,hz-.17,.14,1.0,.16,"gold");
+B("ornament_back",hx,hy,hz-.05,.94,.91,.19,"obi");
+for(const [dx,dy] of [[-.23,.23],[.23,.23],[-.23,-.23],[.23,-.23]])
+ B("flower_inner",hx+dx,hy+dy,hz-.43,.23,.24,.12,"cream");
+B("tassel_bead",hx-.26,14.35,hz-.28,.24,.28,.24,"goldLight");
+B("second_tassel",hx+.13,14.01,hz-.17,.13,.78,.16,"gold");
+B("second_tassel_end",hx+.13,13.82,hz-.19,.22,.21,.22,"flower");
 // One big angular tail, clearly separate from hair. Segmented silhouette.
-T("tail_root",.38,6.7,2.6,1.4,1.3,1.5,.62,3.2,1.84,1.9,"fur");
-T("tail_middle",.65,7.9,3.13,1.88,2.15,1.9,2.12,4.1,2.42,2.25,"fur");
-T("tail_fluff",2.13,9.94,4.12,2.45,1.84,2.23,3.43,4.24,2.02,1.81,"cream");
-T("tail_tip",3.43,11.72,4.24,2.02,1.26,1.81,3.7,3.85,.75,.84,"cream");
+// Continuous, broad fox tail with layered angular fur, no extra tails.
+T("tail_root",.32,6.45,2.25,1.38,1.55,1.54,.64,3.2,2.05,2.14,"fur");
+T("tail_middle",.64,7.95,3.2,2.05,1.48,2.14,1.95,3.88,2.85,2.65,"fur");
+T("tail_lower_fluff",1.95,9.36,3.88,2.85,1.35,2.65,2.86,4.0,3.05,2.70,"fur");
+T("tail_fluff",2.86,10.65,4.0,3.05,1.32,2.70,3.38,4.0,2.44,2.23,"cream");
+T("tail_tip",3.38,11.92,4.0,2.44,1.26,2.23,3.70,3.64,.70,.78,"cream");
+T("tail_fur_ridge",2.44,9.63,2.77,.84,1.03,.40,2.84,2.7,.90,.45,"light");
+T("tail_tip_ridge",3.38,11.0,2.79,.88,1.14,.43,3.51,2.96,.55,.33,"cream");
 return m}
 function fox(){
 let m=model(),B=(...a)=>m.block(...a),T=(...a)=>m.taper(...a);
@@ -118,10 +183,23 @@ for(const s of [-1,1]){
 B("collar",0,3.2,-2.43,3.16,.47,.54,"obi");
 B("collar_medallion",0,3.08,-2.78,.48,.51,.24,"gold");
 B("collar_gem",0,3.18,-2.95,.29,.29,.10,"eye");
-T("tail_root",0,3.05,3.46,1.52,1.03,1.61,0,4.22,1.83,2.08,"fur");
-T("tail_middle",0,3.84,5.09,2.05,1.48,2.64,0,6.06,2.35,2.48,"fur");
-T("tail_fluff",0,4.87,6.3,2.35,1.32,2.48,0,7.04,2.29,2.18,"cream");
-T("tail_tip",0,6.1,7.04,2.29,1.11,2.18,0,7.16,1.15,1.05,"cream");
+B("collar_tassel",0,2.59,-2.82,.16,.52,.15,"gold");
+B("collar_tassel_end",0,2.48,-2.82,.25,.20,.23,"goldLight");
+for(const s of [-1,1]){
+ B("side_eye",s*1.55,4.36,-3.94,.12,.54,.44,"eye");
+ B("side_eye_rim",s*1.56,4.91,-3.94,.13,.12,.56,"dark");
+ T("chest_tuft",s*.92,2.63,-2.98,.66,.85,.49,s*1.12,-2.87,.43,.41,"cream");
+ B("upper_fur_ridge",s*.67,4.82,.42,.76,.20,3.7,"light");
+ for(const z of [-2.25,2.38])
+  B("paw_toes",s*1.02,.12,z-.91,.76,.21,.09,"dark");
+ B("side_spirit_dot",s*1.55,3.83,-.42,.10,.20,.22,"eye");
+}
+T("tail_root",0,3.05,3.46,1.52,1.03,1.61,0,4.22,1.98,2.08,"fur");
+T("tail_middle",0,4.0,4.22,1.98,1.13,2.08,0,5.67,2.73,2.78,"fur");
+T("tail_broad",0,5.08,5.67,2.73,1.0,2.78,0,6.50,2.75,2.58,"fur");
+T("tail_fluff",0,6.03,6.50,2.75,.92,2.58,0,6.99,2.06,1.86,"cream");
+T("tail_tip",0,6.9,6.99,2.06,.56,1.86,0,7.13,.62,.70,"cream");
+for(const s of [-1,1])T("tail_fur_layer",s*1.02,5.0,5.8,.77,.94,1.45,s*1.15,6.30,.61,1.2,"light");
 return m}
 const faceIndices=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]];
 function obj(m){let s="# SPDX-License-Identifier: CC0-1.0\n# Spiritual fox - reference-based geometry. Front = -Z; 10 units per node.\n",v=0,u=0;for(const p of m.parts){s+="g "+p.n.replace(/[^A-Za-z0-9_-]/g,"_")+"\n";for(const q of p.vs)s+="v "+q.map(a=>+a.toFixed(4)).join(" ")+"\n";for(const f of faceIndices){let idx=names.indexOf(p.col),x=idx%8,y=Math.floor(idx/8);if(idx<0)throw Error(p.col);const L=(x*8+1.5)/64,R=(x*8+6.5)/64,T=1-(y*8+1.5)/64,B=1-(y*8+6.5)/64;for(const q of [[L,B],[L,T],[R,T],[R,B]])s+="vt "+q.map(a=>+a.toFixed(6)).join(" ")+"\n";s+="f "+f.map((a,i)=>(v+a+1)+"/"+(u+i+1)).join(" ")+"\n";u+=4}v+=8}return s}
@@ -135,13 +213,13 @@ function png(w,h,bytes){let raw=[];for(let y=0;y<h;y++){raw.push(0);for(let x=0;
 function tex(v){let p=palette(v),a=[];for(let y=0;y<64;y++)for(let x=0;x<64;x++){let i=Math.floor(x/8)+8*Math.floor(y/8),c=p[i]||p[0];let delta=[0,0,2,-2][((x>>1)+(y>>1)*3)%4];if(["eye","skin","eyeDark","nose"].includes(names[i]))delta=0;a.push(...c.map(n=>Math.max(0,Math.min(255,n+delta))))}return png(64,64,a)}
 const hs=variants.map((_,i)=>human(i)),fm=fox();
 // Same geometry as the exported OBJ; rasterize a shaded orthographic preview.
-function preview(){const W=640,H=512,pix=new Uint8Array(W*H*3),depth=new Float32Array(W*H).fill(-1e10);function fill(x,y,c){if(x<0||x>=W||y<0||y>=H)return;let k=(y*W+x)*3;pix[k]=c[0];pix[k+1]=c[1];pix[k+2]=c[2]}
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){let xx=x%320,yy=y%256;fill(x,y,(xx<4||yy<4||xx>315||yy>251)?[165,174,187]:[230,234,240])}
+function preview(){const W=960,H=768,pix=new Uint8Array(W*H*3),depth=new Float32Array(W*H).fill(-1e10);function fill(x,y,c){if(x<0||x>=W||y<0||y>=H)return;let k=(y*W+x)*3;pix[k]=c[0];pix[k+1]=c[1];pix[k+2]=c[2]}
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let xx=x%480,yy=y%384;fill(x,y,(xx<4||yy<4||xx>475||yy>379)?[165,174,187]:[230,234,240])}
 function draw(m,v,cx,cy,scale){let p=palette(v),az=.51,el=.18;let right=[Math.cos(az),0,Math.sin(az)],cam=[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)],up=[-Math.sin(az)*Math.sin(el),Math.cos(el),Math.cos(az)*Math.sin(el)];function dot(a,b){return a.reduce((s,n,i)=>s+n*b[i],0)}function proj(q){return [cx+dot(q,right)*scale,cy-dot(q,up)*scale,dot(q,cam)]}
 function tri(a,b,c,col){let minX=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),maxX=Math.min(W-1,Math.ceil(Math.max(a[0],b[0],c[0]))),minY=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),maxY=Math.min(H-1,Math.ceil(Math.max(a[1],b[1],c[1])));let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-8)return;for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){let u=((b[1]-c[1])*(x+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den,w=((c[1]-a[1])*(x+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den,t=1-u-w;if(u<0||w<0||t<0)continue;let z=u*a[2]+w*b[2]+t*c[2],k=y*W+x;if(z>=depth[k]){depth[k]=z;fill(x,y,col)}}}
 for(let y=Math.floor(cy-9);y<=cy+9;y++)for(let x=Math.floor(cx-scale*4.7);x<=cx+scale*4.7;x++){if(((x-cx)/(scale*4.7))**2+((y-cy)/9)**2<1)fill(x,y,[190,196,207])}
 for(const part of m.parts){let vs=part.vs.map(proj),col=p[names.indexOf(part.col)];for(let f=0;f<6;f++){let a=faceIndices[f],shade=[1,.70,.61,1.13,.78,.91][f];if(part.col==="eye")shade=1;let c=col.map(n=>Math.min(255,Math.round(n*shade)));tri(vs[a[0]],vs[a[1]],vs[a[2]],c);tri(vs[a[0]],vs[a[2]],vs[a[3]],c)}}}
-for(let i=0;i<4;i++){let x=i%2*320,y=Math.floor(i/2)*256;draw(hs[i],variants[i],x+100,y+229,11.1);draw(fm,variants[i],x+236,y+225,10.4)}return png(W,H,pix)}
+for(let i=0;i<4;i++){let x=i%2*480,y=Math.floor(i/2)*384;draw(hs[i],variants[i],x+142,y+343,16.65);draw(fm,variants[i],x+354,y+337,15.6)}return png(W,H,pix)}
 return {human:hs.map(obj),fox:obj(fm),textures:variants.map(tex),preview:preview(),b64,counts:hs.map(x=>x.parts.length).concat(fm.parts.length)}
 }
 const a=build();
