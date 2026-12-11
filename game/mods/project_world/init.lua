@@ -10,7 +10,9 @@ assert(c.get_mapgen_setting("mg_name")=="singlenode","Project world must use sin
 local creative=config:get_bool("creative",mode=="creative")
 if mode=="creative" then mode="survival" end
 local generation=config:get("generation_version")
-local organic=generation=="6"
+local fox_world=generation=="7"
+local organic=generation=="6" or fox_world
+local villages=fox_world and dofile(path.."/fox_villages.lua") or nil
 local modern=generation=="2" or generation=="3" or generation=="4" or generation=="5" or organic
 local natural_water=generation=="3" or generation=="4" or generation=="5" or organic
 local caves=(generation=="4" or generation=="5" or organic) and dofile(path.."/caves.lua") or nil
@@ -32,6 +34,7 @@ if biomes then assert(loadfile(path.."/fauna.lua"))(G,biomes,seed,storage,dofile
 assert(loadfile(path.."/infernal_skeletons.lua"))(altitude)
 assert(loadfile(path.."/spirit_wolf.lua"))(altitude,storage,dofile(path.."/spirit_wolf_rules.lua"))
 assert(loadfile(path.."/weeping_ghost.lua"))(altitude,dofile(path.."/weeping_ghost_rules.lua"))
+assert(loadfile(path.."/spiritual_fox.lua"))(altitude,dofile(path.."/spiritual_fox_rules.lua"),storage)
 assert(loadfile(path.."/dangerous_mobs.lua"))(altitude,dofile(path.."/dangerous_rules.lua"))
 local geology=dofile(path.."/geology.lua")
 assert(loadfile(path.."/mineral_nodes.lua"))(geology)
@@ -79,6 +82,7 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         return changed,true
     end
     for _,a in ipairs(G.intersections(seed,mode,lo,hi,biomes~=nil)) do
+        if villages then villages.prepare(G,a,seed) end
         if biomes then biomes.prepare(G,a,seed) end
         if natural_water then fragments.prepare(G,a,seed) end
         if caves then caves.prepare(G,a,seed) end
@@ -86,11 +90,13 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
         for z=math.max(lo.z,a.z-a.radius),math.min(hi.z,a.z+a.radius) do
             for x=math.max(lo.x,a.x-a.radius),math.min(hi.x,a.x+a.radius) do
                 local bottom,top=regional.column(G,a,x,z)
+                if villages then bottom,top=villages.column(a,x,z,bottom,top) end
                 if modern then bottom,top=fragments.column(G,a,x,z,bottom,top) end
                 if bottom then
                     for y=math.max(lo.y,bottom),math.min(hi.y,top) do
                         local material=y==top and mat[1] or (y>=top-3 and mat[2] or mat[3])
                         material=regional.material(seed,a,x,y,z,top,material)
+                        if villages then material=villages.material(a,x,y,z,material) end
                         if biomes then material=biomes.material(G,a,x,y,z,top,material) end
                         if modern then material=fragments.material(seed,a,x,y,z,top,material) end
                         if caves and caves.carved(a,x,y,z) then material="air" end
@@ -107,7 +113,12 @@ local function generate(vm,data,data2,emin,emax,area,lo,hi)
                 end
             end
         end
-        regional.decorate(seed,G,a,set)
+        if a.fox_village then
+            regional.decorate(seed,G,a,function(x,y,z,n,p)
+                if not villages.reserved(a,x,z) then set(x,y,z,n,p) end
+            end)
+            villages.decorate(a,set)
+        else regional.decorate(seed,G,a,set) end
         if modern then fragments.decorate(seed,G,a,set,mode) end
         if a.starter and not modern then
             -- Two isolated renewable-fluid sources; no automatic ore creation.

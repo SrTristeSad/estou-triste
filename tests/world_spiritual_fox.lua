@@ -1,0 +1,39 @@
+local G=dofile("game/mods/project_world/geometry.lua")
+local V=dofile("game/mods/project_world/fox_villages.lua")
+local R=dofile("game/mods/project_world/spiritual_fox_rules.lua")
+assert(R.form("fox",4,false,true,false)=="human")
+assert(R.form("fox",4,false,false,false)=="fox")
+assert(R.form("human",7,false,true,false)=="human")
+assert(R.form("human",9,false,true,false)=="fox")
+assert(R.form("human",2,true,true,false)=="fox")
+assert(R.form("human",2,false,true,true)=="fox")
+assert(not R.allowed("oneblock") and R.allowed("survival"))
+assert(R.identity({x=1,y=2,z=3})=="fox:1:2:3")
+local count=0
+for _,a in ipairs(G.intersections("42","survival",{x=-1800,y=-20,z=-1800},{x=1800,y=120,z=1800},true)) do
+    V.prepare(G,a,"42")
+    if a.fox_village then
+        count=count+1;local v=a.fox_village
+        local plan={}
+        V.decorate(a,function(x,y,z,n)
+            assert(V.reserved(a,x,z),"building outside terrace")
+            assert(G.column(a,x,z),"building in void")
+            assert(math.abs(x-a.x)>4 or math.abs(z-a.z)>4,"lava interference")
+            plan[x..":"..y..":"..z]=n
+        end)
+        local residents=0
+        for _,n in pairs(plan) do if n=="project_world:fox_resident_marker" then residents=residents+1 end end
+        assert(residents==4)
+        for _,h in ipairs(v.homes) do
+            local x,z=a.x+h.x,a.z+h.z
+            local b,t=V.column(a,x,z,G.column(a,x,z))
+            assert(b and t==v.floor)
+            assert(plan[x..":"..(t+2)..":"..z]=="air")
+            local door=h.z<0 and 2 or -2
+            assert(plan[x..":"..(t+1)..":"..(z+door)]=="air")
+        end
+        assert(not V.reserved(a,a.x,a.z))
+    end
+end
+assert(count>0,"no fox villages")
+print("Spiritual fox: form hysteresis, threat, mode and identity; "..count.." villages, four supported homes each and lava preserved")

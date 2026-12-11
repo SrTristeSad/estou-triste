@@ -28,6 +28,7 @@ jobs:
       - run: lua5.1 tests/world_dangerous_mobs.lua
       - run: lua5.1 tests/world_spirit_wolf.lua
       - run: lua5.1 tests/world_weeping_ghost.lua
+      - run: lua5.1 tests/world_spiritual_fox.lua
       - run: lua5.1 tests/world_geology.lua
       - run: lua5.1 tests/world_processing.lua
       - run: lua5.1 tests/world_metallurgy.lua
