@@ -2,6 +2,7 @@
 local R=dofile("game/mods/project_world/spirit_food_rules.lua")
 local nodes,meta,defs,abms,stock={},{},{},{},{}
 local now=1000000
+local unavailable={}
 local game_time=100
 local journals,encoded={},{}
 local serial=0
@@ -19,7 +20,7 @@ local function getmeta(p)
  get_string=function(_,n)return m[n] or "" end,set_string=function(_,n,v)m[n]=v end}
 end
 core={
- get_node_or_nil=function(p)return{name=node(p)}end,set_node=set,
+ get_node_or_nil=function(p)if unavailable[key(p)] then return nil end;return{name=node(p)}end,set_node=set,
  swap_node=function(p,n)nodes[key(p)]=n.name end,get_meta=getmeta,
  is_protected=function()return false end,is_creative_enabled=function()return false end,
  item_eat=function()return function()end end,
@@ -102,13 +103,35 @@ game_time=340
 F.attach(farmer);assert(F.stock(farmer)==2)
 F.detach(farmer,false);F.detach(guard,false)
 game_time=580
+unavailable[key(q)]=true
 F.attach(farmer)
+assert(F.stock(farmer)==2)
+assert(F.sellable(farmer)==0 and not F.take(farmer,1))
+assert(not F.work(farmer,p,.25,stand,move,stop))
+-- Loading interrupted before the farm arrives: retain original interval.
+F.detach(farmer,false);game_time=581;F.attach(farmer)
+unavailable[key(q)]=nil
 assert(F.stock(farmer)==2) -- two cycles: 2 produced and 2 consumed each
 assert(node(q)==R.young)
 F.attach(guard);assert(F.stock(guard)==2) -- no replay for second arrival
 F.detach(farmer,false);F.detach(guard,false)
 -- Missing crop: meals still deplete the reserve, no phantom harvest.
-set(q,{name="air"});game_time=820;F.attach(farmer)
+set(q,{name="air"});game_time=821;F.attach(farmer)
 assert(F.stock(farmer)==0)
 F.detach(farmer,true)
 print("Spirit food: unloaded village accounting, no overlap, no replay and destroyed crop checks passed")
+
+-- Unreachable farm tasks get a per-worker cooldown and can be claimed
+-- by someone else; after expiry the original worker may retry.
+set(crop,{name=R.mature});e.farm_scan=0;e.spores=0;e.carried_food=0;p=pos(-3,36,0)
+assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+assert(not F.work(e,p,16,stand,stationary,stop))
+assert(not e.farm_task)
+second.farm_scan=0
+assert(F.work(second,p,.25,stand,stationary,stop) and second.farm_task)
+F.pause(second);e.farm_scan=0
+assert(not F.work(e,p,.25,stand,stationary,stop))
+now=now+31000000;e.farm_scan=0
+assert(F.work(e,p,.25,stand,stationary,stop) and e.farm_task)
+F.pause(e)
+print("Spirit food: delayed map verification and unreachable plot cooldown passed")

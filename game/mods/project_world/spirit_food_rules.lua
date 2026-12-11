@@ -13,6 +13,8 @@ R.help_end=12
 R.plot_target=4
 R.offline_limit=1800
 R.offline_interval=120
+R.reload_grace=8
+R.blocked_retry=30
 -- Conservative abstract work: at most two verified crops per farmer
 -- in each two-minute cycle. No virtual seeds or new crops are created.
 function R.offline_balance(stock,elapsed,members,workers,crops,has_depot)

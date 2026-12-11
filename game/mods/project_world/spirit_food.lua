@@ -8,8 +8,23 @@ local F={food=R.food}
 local claims=setmetatable({},{__mode="v"})
 local function poskey(p) return p.x..":"..p.y..":"..p.z end
 local function available(e,p)
-    local t=claims[poskey(p)]
-    return not t or t.owner==e.resident_id or t.expires<=c.get_us_time()
+    local k=poskey(p)
+    local now=c.get_us_time()
+    if e.farm_blocked then
+        local until_time=e.farm_blocked[k]
+        if until_time and until_time>now then return false end
+        e.farm_blocked[k]=nil
+    end
+    local t=claims[k]
+    return not t or t.owner==e.resident_id or t.expires<=now
+end
+local function avoid(e,p)
+    local now=c.get_us_time()
+    e.farm_blocked=e.farm_blocked or {}
+    for k,until_time in pairs(e.farm_blocked) do
+        if until_time<=now then e.farm_blocked[k]=nil end
+    end
+    e.farm_blocked[poskey(p)]=now+R.blocked_retry*1000000
 end
 function F.pause(e)
     local t=e.farm_task
@@ -48,7 +63,8 @@ function F.attach(e)
         local raw=storage:get_string(journal_key(key))
         local saved=raw~="" and c.deserialize(raw,true) or nil
         if type(saved)~="table" then saved={} end
-        v={active={},members=saved.members or {},crops=saved.crops or {},depots=saved.depots or {},pending=saved.at}
+        v={active={},members=saved.members or {},crops=saved.crops or {},depots=saved.depots or {},
+            pending=saved.at,pending_until=c.get_gametime()+R.reload_grace}
         villages[key]=v
         -- Consume the journal once, before crediting anything. A crash can
         -- lose a catch-up, but cannot replay the same one for free food.
@@ -61,36 +77,47 @@ function F.attach(e)
         v.members[e.resident_id]={role=e.role,worker=e.food_worker==true}
     end
 end
-local function reconcile(e)
+local function reconcile(e,force)
     local v=e.food_village
-    if not v then return end
+    if not v then return true end
     local key=R.stock_key(e)
     if v.pending then
-        local since=v.pending;v.pending=nil
+        local since=v.pending
         local members,workers=0,0
         for _,m in pairs(v.members) do
             if m.role~="violent" then members=members+1 end
             if m.worker then workers=workers+1 end
         end
-        local depot_ok=false
+        local depot_ok,waiting=false,false
         for k,p in pairs(v.depots) do
             local n=node(p)
-            if n==R.depot and not c.is_protected(p,"") and c.get_meta(p):get_string("food_key")==key then
+            if not n or n=="ignore" then waiting=true
+            elseif n==R.depot and not c.is_protected(p,"") and c.get_meta(p):get_string("food_key")==key then
                 depot_ok=true
-            elseif n and n~="ignore" then v.depots[k]=nil end
+            else v.depots[k]=nil end
         end
         local crops={}
         for k,p in pairs(v.crops) do
             local n=node(p)
-            if n==R.young or n==R.middle or n==R.mature then
-                local m=c.get_meta(p)
-                if soil(p) and not c.is_protected(p,"") and not c.is_protected(vector.offset(p,0,-1,0),"")
-                    and m:get_string("grower")=="" and m:get_string("farm_last_key")==key
-                    and (m:get_string("farm_owner")=="" or m:get_string("farm_owner")==key) then
-                    crops[#crops+1]=p
+            if not n or n=="ignore" then waiting=true
+            elseif n==R.young or n==R.middle or n==R.mature then
+                local floor=vector.offset(p,0,-1,0)
+                local ground=node(floor)
+                if not ground or ground=="ignore" then waiting=true
+                else
+                    local m=c.get_meta(p)
+                    if soil(p) and not c.is_protected(p,"") and not c.is_protected(floor,"")
+                        and m:get_string("grower")=="" and m:get_string("farm_last_key")==key
+                        and (m:get_string("farm_owner")=="" or m:get_string("farm_owner")==key) then
+                        crops[#crops+1]=p
+                    else v.crops[k]=nil end
                 end
-            elseif n and n~="ignore" then v.crops[k]=nil end
+            else v.crops[k]=nil end
         end
+        -- A resident can load before its neighboring farm mapblocks. Wait
+        -- briefly for verification; never emerge or guess unknown nodes.
+        if waiting and not force and c.get_gametime()<v.pending_until then return false end
+        v.pending=nil
         table.sort(crops,function(a,b)return poskey(a)<poskey(b)end)
         local stock,produced,_,_,_,harvests=R.offline_balance(storage:get_int(key),c.get_gametime()-since,members,workers,#crops,depot_ok)
         if produced>0 then
@@ -102,18 +129,21 @@ local function reconcile(e)
         storage:set_int(key,stock)
     end
     v.members[e.resident_id]={role=e.role,worker=e.food_worker==true}
+    return true
 end
 function F.detach(e,removed)
     F.pause(e)
     local v=e.food_village
     if not v then return end
-    reconcile(e)
+    reconcile(e,removed==true)
     local key=R.stock_key(e)
     v.active[e.resident_id]=nil
     if removed then v.members[e.resident_id]=nil end
     e.food_village=nil
     if not count_active(v) then
-        journal(v,key,c.get_gametime())
+        -- If reload was interrupted before verification, retain the
+        -- original interval rather than losing or settling it twice.
+        journal(v,key,v.pending or c.get_gametime())
         villages[key]=nil
     end
 end
@@ -207,8 +237,12 @@ function F.stock(e)
     reconcile(e)
     return storage:get_int(R.stock_key(e))
 end
-function F.sellable(e) return R.sellable(F.stock(e)) end
+function F.sellable(e)
+    if not reconcile(e) then return 0 end
+    return R.sellable(F.stock(e))
+end
 function F.take(e,n)
+    if not reconcile(e) then return false end
     local left=R.take(F.stock(e),n)
     if left==nil then return false end
     storage:set_int(R.stock_key(e),left);return true
@@ -246,7 +280,7 @@ local function depot(e)
     end
 end
 function F.tick(e,dt)
-    reconcile(e)
+    if not reconcile(e) then return end
     if e.role=="violent" or project_world.mode=="biotec" then return end
     e.meal_clock=(e.meal_clock or 0)+dt
     if e.meal_clock>=R.meal_interval then
@@ -320,6 +354,7 @@ local function choose(e,p,stand,kind)
     return best
 end
 function F.work(e,p,dt,stand,move,stop)
+    if not reconcile(e) then return false end
     if project_world.mode=="biotec" or not R.should_farm(e,F.stock(e)) then
         e.farm_help=false;F.pause(e);return false
     end
@@ -346,7 +381,11 @@ function F.work(e,p,dt,stand,move,stop)
     e.farm_scan=math.max(0,(e.farm_scan or 0)-dt)
     if e.farm_task then
         local t=e.farm_task;t.ttl=t.ttl-dt
-        if t.ttl<=0 or not available(e,t.pos) or (t.kind=="harvest" and not ready(e,t.pos))
+        if t.ttl<=0 then
+            -- A worker had time to reach its target but failed. Let another
+            -- worker try it, and seek a different crop or plot ourselves.
+            avoid(e,t.pos);F.pause(e);e.farm_scan=0
+        elseif not available(e,t.pos) or (t.kind=="harvest" and not ready(e,t.pos))
             or (t.kind=="plant" and (not R.seed_source(e.spores,F.stock(e)) or not placeable(t.pos,""))) then
             F.pause(e)
         else claim(e,t) end
