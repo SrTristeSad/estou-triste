@@ -163,7 +163,7 @@ local function step(self,dt)
     self.warn_clock=math.max(0,(self.warn_clock or 0)-dt)
     local warning=self.ghost_warning
     if warning and warning.expires<=c.get_us_time() then self.ghost_warning=nil;warning=nil end
-    local frightened=not hostile and self.role~="guard" and self.role~="violent" and (self.ghost_memory_time>0 or warning~=nil)
+    local frightened=not hostile and self.role~="guard" and self.role~="violent" and self.ghost_memory_time>0
     local form=hostile and "fox" or (not frightened and room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
     if self.role=="resident" and not target and self.temper==1 then form="fox" end
     set_form(self,form)
@@ -185,7 +185,7 @@ local function step(self,dt)
             for _,obj in ipairs(nearby) do
                 local ally=obj:get_luaentity();local ap=obj:get_pos()
                 if ally and ally~=self and ally.name==name and ally.home and ap and obj:get_hp()>0
-                    and ally.role~="violent" and R.can_warn({pos=p,home=self.home},{pos=ap,home=ally.home},q,leash(ally)) then
+                    and ally.role=="guard" and R.can_warn({pos=p,home=self.home},{pos=ap,home=ally.home},q,leash(ally)) then
                     ally.ghost_warning={pos=vector.new(q),expires=c.get_us_time()+5000000}
                 end
             end
@@ -208,10 +208,10 @@ local function step(self,dt)
         if R.distance(p,warning.pos)>2 then move(self,p,warning.pos,2.4,dt);return end
         self.ghost_warning=nil
     end
-    -- A civilian reacts to a recent warning even before seeing the enemy.
-    local remembered=self.ghost_memory_time>0 and self.ghost_memory or (warning and warning.pos)
-    if frightened and remembered then
-        set_form(self,"fox");flee(self,p,remembered,dt);return
+    -- Flee only after personally seeing a ghost. Memory can extend an
+    -- existing escape, but a warning alone never frightens a civilian.
+    if frightened and self.ghost_memory then
+        set_form(self,"fox");flee(self,p,self.ghost_memory,dt);return
     end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
         local q=target:get_pos()
