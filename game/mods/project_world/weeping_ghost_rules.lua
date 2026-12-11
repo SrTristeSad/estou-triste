@@ -17,6 +17,22 @@ function R.sees(eye,look,target,visible)
     if v.x*look.x+v.y*look.y+v.z*look.z<R.cone then return false end
     return visible(eye,target)
 end
+-- A ghost can fly through solid walls, but not forbidden space.
+-- Choose a forward or lateral heading without breaking the gaze rule.
+function R.flight_direction(pos,dest,clear)
+    local dir=R.direction(pos,dest)
+    if clear(dir) then return dir end
+    local options={
+        {x=dir.x-dir.z*.8,y=dir.y,z=dir.z+dir.x*.8},
+        {x=dir.x+dir.z*.8,y=dir.y,z=dir.z-dir.x*.8},
+        {x=dir.x,y=dir.y+.8,z=dir.z},
+        {x=dir.x,y=dir.y-.8,z=dir.z}
+    }
+    for _,v in ipairs(options) do
+        local q=R.direction({x=0,y=0,z=0},v)
+        if clear(q) then return q end
+    end
+end
 function R.decide(pos,home,players,visible,previous)
     local target,best=nil,R.range
     local watched=false

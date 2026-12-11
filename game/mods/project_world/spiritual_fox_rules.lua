@@ -10,6 +10,19 @@ function R.form(current,near,threat,room,hostile)
     if near<=R.notice and room then return "human" end
     return "fox"
 end
+-- Rank only safe candidates. Route probing is bounded by the caller.
+function R.escape_candidates(pos,threat,home,candidates,leash)
+    local result={}
+    local current=R.distance(pos,threat)
+    for _,q in ipairs(candidates) do
+        local separation=R.distance(q,threat)
+        if separation>current+.5 and R.distance(home,q)<=leash then
+            result[#result+1]={pos=q,score=separation-.35*R.distance(pos,q)}
+        end
+    end
+    table.sort(result,function(a,b)return a.score>b.score end)
+    return result
+end
 function R.allowed(mode) return mode~="oneblock" and mode~="solitary" end
 function R.identity(pos)
     return "fox:"..pos.x..":"..pos.y..":"..pos.z

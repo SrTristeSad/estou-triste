@@ -36,8 +36,6 @@ for _,region in ipairs(order) do
             d.reach=2.2
             d.dealt_effect={name="poison",level=1,dur=5}
         elseif region=="infernal" then
-            -- Native jumping combat remains, but avoid deliberate cliff drops.
-            d.fear_height=1
             d.visual_size={x=9.375,y=9.375}
             d.initial_properties.collisionbox={-.76,-.01,-.76,.76,1.5,.76,rotate=true}
             d.spawnbox={-.76,-.01,-.76,.76,1.5,.76}

@@ -37,3 +37,9 @@ for _,a in ipairs(G.intersections("42","survival",{x=-1800,y=-20,z=-1800},{x=180
 end
 assert(count>0,"no fox villages")
 print("Spiritual fox: form hysteresis, threat, mode and identity; "..count.." villages, four supported homes each and lava preserved")
+
+-- Fleeing never prefers a destination closer to danger or outside home range.
+local origin={x=0,y=0,z=0};local danger={x=2,y=0,z=0}
+local a={x=-3,y=0,z=0};local b={x=-5,y=0,z=0}
+local ranked=R.escape_candidates(origin,danger,origin,{a,b,{x=1,y=0,z=0},{x=-12,y=0,z=0}},8)
+assert(#ranked==2 and ranked[1].pos==b and ranked[2].pos==a)

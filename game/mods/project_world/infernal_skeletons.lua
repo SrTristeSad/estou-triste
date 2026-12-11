@@ -61,6 +61,9 @@ local native=assert(c.registered_entities[archer])
 native.can_spawn=in_world
 native.fear_height=1
 native.group_attack=true
+-- The native ranged AI can back away from a nearby opponent. Preserve
+-- its bow combat and make the ranged/melee distinction explicit.
+native.shooter_avoid_enemy=true
 native.on_spawn=function() return true end
 native.ignited_by_sunlight=false
 native.sunlight_damage=0

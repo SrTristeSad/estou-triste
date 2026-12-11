@@ -31,3 +31,10 @@ local _,eligible=R.decide(pos,pos,{first,second},visible,a)
 assert(eligible==second)
 first.look.x=-1
 assert(R.decide(pos,pos,{first,second},visible,a)=="freeze")
+
+local origin={x=0,y=0,z=0};local dest={x=5,y=0,z=0}
+local straight=R.flight_direction(origin,dest,function()return true end)
+assert(straight.x==1 and straight.z==0)
+local alternate=R.flight_direction(origin,dest,function(v)return v.z>.1 end)
+assert(alternate and alternate.z>0 and alternate.x>0)
+assert(not R.flight_direction(origin,dest,function()return false end))

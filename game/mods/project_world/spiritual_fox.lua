@@ -101,6 +101,34 @@ local function move(self,p,target,speed,dt)
     self.object:set_velocity({x=dx/len*math.min(speed,len/.28),y=vy,z=dz/len*math.min(speed,len/.28)})
     self.object:set_yaw(c.dir_to_yaw({x=dx,y=0,z=dz}))
 end
+local function flee(self,p,threat,dt)
+    self.escape_clock=(self.escape_clock or 0)-dt
+    if self.escape_clock<=0 or not self.escape_threat or R.distance(threat,self.escape_threat)>2 then
+        self.escape_clock=1.5;self.escape_threat=vector.new(threat);self.escape_goal=nil
+        local choices={}
+        local origin=cell(p)
+        for _,r in ipairs({3,5}) do
+            for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}}) do
+                for _,dy in ipairs({0,1,-1}) do
+                    local q=vector.offset(origin,d[1]*r,dy,d[2]*r)
+                    if stand(q,self.form) then choices[#choices+1]=q;break end
+                end
+            end
+        end
+        if stand(self.home,self.form) then choices[#choices+1]=cell(self.home) end
+        local ranked=R.escape_candidates(p,threat,self.home,choices,leash(self))
+        -- A safe destination is not necessarily reachable across an island.
+        for i=1,math.min(3,#ranked) do
+            local q=ranked[i].pos
+            local route=c.find_path(origin,q,18,1,1,"A*_noprefetch")
+            if route and #route>1 then
+                self.escape_goal=q;self.route=route;self.route_index=2
+                self.goal=q;self.route_clock=1.2;break
+            end
+        end
+    end
+    if self.escape_goal then move(self,p,self.escape_goal,2.8,dt) else stop(self) end
+end
 local function step(self,dt)
     local p=self.object:get_pos()
     if not p then return end
@@ -118,7 +146,9 @@ local function step(self,dt)
             target=attacker;dist=R.distance(p,attacker:get_pos())
         end
     end
-    local form=hostile and "fox" or (room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
+    self.ghost_memory_time=math.max(0,(self.ghost_memory_time or 0)-dt)
+    local frightened=not hostile and self.role~="guard" and self.role~="violent" and self.ghost_memory_time>0
+    local form=hostile and "fox" or (not frightened and room(p,"human") and (self.threat<=0 or retaliate) and "human" or "fox")
     if self.role=="resident" and not target and self.temper==1 then form="fox" end
     set_form(self,form)
     -- A guard prioritises ghosts over its routine. Civilians retreat from them.
@@ -141,10 +171,13 @@ local function step(self,dt)
             else move(self,p,q,2.6,dt) end
             return
         elseif gd<=6 and self.role~="violent" then
-            local away=vector.direction(q,p);local dest=cell(vector.offset(p,away.x*4,0,away.z*4))
-            if R.distance(self.home,dest)>leash(self) then dest=self.home end
-            set_form(self,"fox");move(self,p,dest,2.6,dt);return
+            self.ghost_memory=vector.new(q);self.ghost_memory_time=5
+            set_form(self,"fox");flee(self,p,q,dt);return
         end
+    end
+    -- A civilian stays frightened briefly after losing sight of a ghost.
+    if frightened and self.ghost_memory then
+        set_form(self,"fox");flee(self,p,self.ghost_memory,dt);return
     end
     if (violent or retaliate) and target and not c.is_creative_enabled(target:get_player_name()) then
         local q=target:get_pos()
@@ -159,13 +192,11 @@ local function step(self,dt)
         end
     elseif self.threat>0 and target then
         local q=target:get_pos()
-        local away=vector.direction(q,p)
-        local dest=cell(vector.offset(p,away.x*5,0,away.z*5))
-        if R.distance(self.home,dest)>leash(self) then dest=self.home end
-        move(self,p,dest,3,dt);return
+        flee(self,p,q,dt);return
     elseif target and dist<=3 and (self.role=="merchant" or self.role=="quest") then
         stop(self);self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target:get_pos())));return
     end
+    self.escape_goal=nil;self.escape_threat=nil;self.escape_clock=0
     self.wander=self.wander-dt
     if self.wander<=0 or not self.dest then
         self.wander=4+math.random()*5

@@ -79,15 +79,23 @@ local function step(self,dt)
         return
     end
     local dest=action=="return" and self.home or vector.offset(target.eye,0,-.7,0)
-    local dir=R.direction(p,dest)
     local distance=R.distance(p,dest)
     local speed=math.min(R.speed,distance/math.max(dt,.05))
-    -- Nonphysical flight allows walls to be crossed, but never unloaded
-    -- mapblocks, protected space, or the border of the infernal region.
-    local ahead=vector.add(p,vector.multiply(dir,speed*math.max(dt,.15)))
-    local head=vector.offset(ahead,0,1,0)
-    if not eligible(ahead) or not eligible(head) or not loaded(ahead) or not loaded(head)
-        or c.is_protected(ahead,"") or c.is_protected(head,"") then stop(self);return end
+    local function clear(dir)
+        local length=speed*math.max(dt,.15)
+        -- Sample the segment as well as the endpoint; a lag spike must not
+        -- allow crossing a protected or unloaded map cell.
+        local count=math.max(1,math.ceil(length/.4))
+        for i=1,count do
+            local q=vector.add(p,vector.multiply(dir,length*i/count))
+            local head=vector.offset(q,0,1,0)
+            if not eligible(q) or not eligible(head) or not loaded(q) or not loaded(head)
+                or c.is_protected(q,"") or c.is_protected(head,"") or R.distance(self.home,q)>R.leash+1 then return false end
+        end
+        return true
+    end
+    local dir=R.flight_direction(p,dest,clear)
+    if not dir then stop(self);return end
     self.object:set_velocity(vector.multiply(dir,speed))
     if math.abs(dir.x)+math.abs(dir.z)>.01 then self.object:set_yaw(c.dir_to_yaw(dir)) end
 end

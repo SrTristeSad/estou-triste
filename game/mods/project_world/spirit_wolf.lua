@@ -144,6 +144,17 @@ local function step(self,dt)
                 self.route_index=2
             end
             local dest=self.route and self.route[self.route_index]
+            -- Invalidate a route after sustained lack of progress rather than
+            -- keeping a companion pushing against a changed obstacle.
+            if dest then
+                if self.progress_pos and vector.distance(p,self.progress_pos)<.12 then
+                    self.stuck_time=(self.stuck_time or 0)+elapsed
+                else self.progress_pos=vector.new(p);self.stuck_time=0 end
+                if self.stuck_time>=1.5 then
+                    self.route=nil;self.route_clock=0;self.stuck_time=0;dest=nil
+                    if self.owner=="" then self.wander=5;self.destination=nil end
+                end
+            end
             -- Advance only after reaching the waypoint, including its height.
             while dest and vector.distance(p,dest)<.25 do
                 self.route_index=self.route_index+1;dest=self.route[self.route_index]
@@ -157,6 +168,9 @@ local function step(self,dt)
                 animate(self,"walk");return
             end
         else self.route=nil;self.route_goal=nil end
+    end
+    if not target or vector.distance(p,target)<=1 then
+        self.route=nil;self.route_goal=nil;self.progress_pos=nil;self.stuck_time=0
     end
     self.object:set_velocity(zero);animate(self,"stand")
 end
