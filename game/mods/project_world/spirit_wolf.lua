@@ -7,8 +7,8 @@ local saved=c.deserialize(storage:get_string("spirit_wolves_pending"),true)
 local pending=type(saved)=="table" and saved or {}
 local live=setmetatable({},{__mode="v"})
 local zero={x=0,y=0,z=0}
-local normal="mobs_mc_wolf.png^[colorize:#80DEFF:120^[opacity:185"
-local tame="mobs_mc_wolf_tame.png^[colorize:#80DEFF:120^[opacity:195"
+local normal="project_spirit_wolf.png"
+local tame="project_spirit_wolf_tame.png"
 local function persist() storage:set_string("spirit_wolves_pending",c.serialize(pending)) end
 local function new_id()
     local n=storage:get_int("spirit_wolf_serial")+1
@@ -18,7 +18,10 @@ end
 local function valid_pos(p) return type(p)=="table" and type(p.x)=="number" and type(p.y)=="number" and type(p.z)=="number" end
 local function open(p)
     local n=c.get_node_or_nil(p)
-    return n and n.name=="air"
+    local d=n and c.registered_nodes[n.name]
+    return n and (n.name=="air" or (n.name~="ignore" and d and d.walkable==false
+        and (not d.liquidtype or d.liquidtype=="none") and (d.damage_per_second or 0)<=0
+        and (d.drowning or 0)<=0 and ((d.groups or {}).igniter or 0)<=0 and ((d.groups or {}).fire or 0)<=0))
 end
 local function stand(x,y,z,actor)
     local floor={x=x,y=y,z=z}
@@ -49,8 +52,13 @@ end
 local function animate(self,mode)
     if self.animation==mode then return end
     self.animation=mode
-    local f=mode=="walk" and {x=0,y=40} or mode=="sit" and {x=45,y=45} or {x=0,y=0}
-    self.object:set_animation(f,mode=="walk" and 40 or 15,0.1,true)
+    local f=mode=="walk" and {x=1,y=41} or mode=="sit" and {x=45,y=45}
+        or mode=="bite" and {x=46,y=66} or {x=0,y=0}
+    self.object:set_animation(f,mode=="walk" and 40 or mode=="bite" and 30 or 15,0.1,mode~="bite")
+end
+local function stop(self,mode)
+    local v=self.object:get_velocity() or zero
+    self.object:set_velocity({x=0,y=v.y,z=0});animate(self,mode or "stand")
 end
 local function disperse(self)
     if self.vanished or not self.spirit_id then return end
@@ -83,7 +91,7 @@ local function activate(self,data)
     live[self.spirit_id]=self
     self.object:set_hp(R.max_hp)
     self.object:set_armor_groups({fleshy=100})
-    self.object:set_acceleration(zero)
+    self.object:set_acceleration({x=0,y=-9.81,z=0})
     self.object:set_properties({textures={self.owner~="" and tame or normal}})
     animate(self,self.stay and "sit" or "stand")
     if d.reviving then
@@ -100,16 +108,16 @@ local function step(self,dt)
     local elapsed=self.clock;self.clock=0
     local player=self.owner~="" and c.get_player_by_name(self.owner)
     local target
-    if self.stay then self.route=nil;self.route_goal=nil;self.object:set_velocity(zero);animate(self,"sit");return end
+    if self.stay then self.route=nil;self.route_goal=nil;stop(self,"sit");return end
     if player and player:get_hp()>0 then
         local q=player:get_pos()
         if q and vector.distance(p,q)>14 then
             local dest=near(q,self.owner,4,false)
-            if dest then self.route=nil;self.route_goal=nil;self.object:set_pos(dest);self.object:set_velocity(zero);particles(dest);return end
+            if dest then self.route=nil;self.route_goal=nil;self.object:set_pos(vector.offset(dest,0,-.5,0));self.object:set_velocity(zero);particles(dest);return end
         end
         if q and vector.distance(p,q)>2 then target=near(q,self.owner,2,false) end
     elseif self.owner~="" then
-        self.object:set_velocity(zero);animate(self,"sit");return
+        stop(self,"sit");return
     elseif project_world.mode=="biotec" then
         local candidates={}
         for _,other in ipairs(c.get_connected_players()) do
@@ -125,8 +133,13 @@ local function step(self,dt)
         self.prey=prey and prey.actor or nil
         if prey then
             target=prey.pos
-            if prey.distance<1.8 and self.attack>=2 then
-                prey.actor:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,target));self.attack=0
+            if prey.distance<1.8 then
+                self.object:set_yaw(c.dir_to_yaw(vector.direction(p,target)))
+                if self.attack>=2 then
+                    prey.actor:punch(self.object,1,{full_punch_interval=1,damage_groups={fleshy=3}},vector.direction(p,target));self.attack=0
+                    stop(self,"bite");return
+                end
+                stop(self,self.attack<.7 and "bite" or "stand");return
             end
         end
     else
@@ -138,51 +151,56 @@ local function step(self,dt)
         target=self.destination
     end
     if target and vector.distance(p,target)>1 then
-        local from=vector.round(p)
+        local from=R.cell(p)
         local goal=near(target,self.owner,1,self.owner=="")
         self.route_clock=(self.route_clock or 0)-elapsed
         if goal then
-            if self.route_clock<=0 or not self.route_goal or vector.distance(goal,self.route_goal)>1.5 then
-                self.route_clock=1.25;self.route_goal=goal
-                self.route=c.find_path(from,goal,20,1,1,"A*_noprefetch")
-                self.route_index=2
-                if not self.route and self.owner=="" and project_world.mode~="biotec" then
-                    self.wander=5;self.destination=nil
-                end
+            if not R.same_cell(goal,self.route_goal) or (not self.route and self.route_clock<=0) then
+                if stand(from.x,from.y-1,from.z,self.owner) and R.grounded(p,from) then
+                    self.route_clock=1.25;self.route_goal=goal;self.route_index=2
+                    if R.same_cell(from,goal) then self.route={goal};self.route_index=1
+                    else
+                        local route=c.find_path(from,goal,20,1,1,"A*_noprefetch")
+                        self.route=R.safe_route(route,goal,function(q)
+                            return (self.owner~="" or A.infernal(q.y)) and stand(q.x,q.y-1,q.z,self.owner)
+                        end) and route or nil
+                    end
+                else stop(self);return end
             end
             local dest=self.route and self.route[self.route_index]
-            -- Invalidate a route after sustained lack of progress rather than
-            -- keeping a companion pushing against a changed obstacle.
-            if dest then
-                if self.progress_pos and vector.distance(p,self.progress_pos)<.12 then
-                    self.stuck_time=(self.stuck_time or 0)+elapsed
-                else self.progress_pos=vector.new(p);self.stuck_time=0 end
-                if self.stuck_time>=1.5 then
-                    self.route=nil;self.route_clock=0;self.stuck_time=0;dest=nil
-                    if self.owner=="" then self.wander=5;self.destination=nil end
-                end
-            end
-            -- Advance only after reaching the waypoint, including its height.
-            while dest and vector.distance(p,dest)<.25 do
+            while dest and R.reached(p,dest) do
                 self.route_index=self.route_index+1;dest=self.route[self.route_index]
             end
-            if dest and (self.owner~="" or A.infernal(dest.y)) and
-                stand(dest.x,dest.y-1,dest.z,self.owner) and math.abs(dest.y-p.y)<=1.2 then
-                local move=vector.direction(p,dest)
-                local speed=math.min(2.6,vector.distance(p,dest)/.30)
-                self.object:set_velocity(vector.multiply(move,speed))
-                if math.abs(move.x)+math.abs(move.z)>.01 then self.object:set_yaw(math.atan2(move.x,move.z)) end
-                animate(self,"walk");return
-            end
+            if dest and (self.owner~="" or A.infernal(dest.y)) and stand(dest.x,dest.y-1,dest.z,self.owner) then
+                if not self.progress_pos or vector.distance(p,self.progress_pos)>=.22 then
+                    self.progress_pos=vector.new(p);self.stuck_time=0
+                else self.stuck_time=(self.stuck_time or 0)+elapsed end
+                if self.stuck_time>=1.5 then
+                    self.route=nil;self.route_clock=0;self.stuck_time=0;self.progress_pos=nil
+                    if self.owner=="" and project_world.mode~="biotec" then self.wander=5;self.destination=nil end
+                    stop(self);return
+                end
+                local dx,dz=dest.x-p.x,dest.z-p.z
+                local len=math.sqrt(dx*dx+dz*dz)
+                local v=self.object:get_velocity() or zero
+                local vy=v.y
+                if dest.y>from.y and math.abs(vy)<.3 and R.grounded(p,from)
+                    and stand(from.x,from.y-1,from.z,self.owner) then vy=5.1 end
+                local speed=math.min(2.6,len/.30)
+                if len>.06 then
+                    self.object:set_velocity({x=dx/len*speed,y=vy,z=dz/len*speed})
+                    self.object:set_yaw(c.dir_to_yaw({x=dx,y=0,z=dz}))
+                    animate(self,"walk");return
+                else self.object:set_velocity({x=0,y=vy,z=0});return end
+            elseif dest then self.route=nil;self.route_clock=0
+            elseif self.route and not R.reached(p,goal) then self.route=nil;self.route_clock=0 end
         else self.route=nil;self.route_goal=nil end
-    end
-    if not target or vector.distance(p,target)<=1 then
-        self.route=nil;self.route_goal=nil;self.progress_pos=nil;self.stuck_time=0
-    end
-    self.object:set_velocity(zero);animate(self,"stand")
+    else self.route=nil;self.route_goal=nil;self.progress_pos=nil;self.stuck_time=0 end
+    stop(self)
+
 end
 c.register_entity(name,{
-    initial_properties={hp_max=R.max_hp,physical=true,collide_with_objects=false,collisionbox={-.3,-.01,-.3,.3,.84,.3},selectionbox={-.35,0,-.4,.35,.9,.4},visual="mesh",mesh="mobs_mc_wolf.b3d",textures={normal},visual_size={x=1,y=1},glow=9,use_texture_alpha=true,static_save=true,pointable=true,stepheight=1.1},
+    initial_properties={hp_max=R.max_hp,physical=true,collide_with_objects=false,collisionbox={-.25,0,-.42,.25,.90,.42},selectionbox={-.30,0,-.70,.30,.94,.67},visual="mesh",mesh="project_spirit_wolf.b3d",textures={normal},visual_size={x=1,y=1},glow=3,use_texture_alpha=false,static_save=true,pointable=true,stepheight=.6},
     on_activate=activate,
     get_staticdata=function(self) return c.serialize({id=self.spirit_id,owner=self.owner,home=self.home,stay=self.stay,feed=self.feed,feeder=self.feeder}) end,
     on_punch=function(self,p,dt,caps,dir,damage)

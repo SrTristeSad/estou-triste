@@ -14,3 +14,13 @@ assert(R.choose_prey({first,second},a)==first)
 second.distance=3;assert(R.choose_prey({first,second},a)==second)
 assert(R.choose_prey({second},a)==second)
 assert(not R.choose_prey({},a))
+
+local q={x=1,y=36,z=0}
+assert(R.same_cell(R.cell({x=1,y=35.5,z=0}),q))
+assert(R.reached({x=1.1,y=35.5,z=0},q))
+assert(not R.reached({x=1,y=34.5,z=0},q))
+local route={{x=0,y=36,z=0},q,{x=2,y=37,z=0}}
+assert(R.safe_route(route,route[3],function()return true end))
+assert(not R.safe_route(route,route[3],function(p)return p.x~=1 end))
+assert(not R.safe_route({route[1],{x=3,y=36,z=0}},{x=3,y=36,z=0},function()return true end))
+print("Spirit wolf: foot-level navigation and hazardous route checks passed")
